@@ -1,0 +1,63 @@
+# Tweenbox
+
+**Motion design in one HTML file. You drag the keyframes, your coding agent edits the same project.**
+
+![Three films made in Tweenbox](docs/hero.gif)
+
+Download [`tweenbox.html`](tweenbox.html) and open it. There is nothing to install, no account and no server, and the page makes no network requests. The whole editor is under 100 KB.
+
+[中文说明](README.zh-CN.md)
+
+## Work on it with your agent
+
+```bash
+node tweenbox.mjs serve film.json
+```
+
+This opens a project file for both of you. When Claude Code, Codex or Cursor changes `film.json`, the page updates while you watch. When you drag a layer or a keyframe, the change is saved back to the file.
+
+Tell your agent:
+
+> Edit film.json. Read AGENTS.md for the format, and run `node tweenbox.mjs check film.json` after each change.
+
+No terminal? Press **Copy for agent** in the editor, paste into any chat, and paste the JSON it gives you into the JSON tab.
+
+## What it does
+
+- Text that animates by letter, word or line; shapes, SVG paths, images, particles
+- Keyframes on almost every number and color, with eases, springs, loops and wiggle
+- Camera with depth, parenting, masks, blend modes, blur, glow, motion blur, repeaters
+- Timeline with draggable bars and keyframes, undo, and a live JSON view
+- MP4 export in the browser, on your machine
+- The same project gives the same frame every time on the same machine
+- Error messages that name the exact field: `layers[2].opactiy: A rect layer has no "opactiy". Did you mean "opacity"?`
+
+## A project is plain JSON
+
+```json
+{
+  "width": 1920, "height": 1080, "fps": 60, "duration": 3, "background": "#0b0b10",
+  "layers": [
+    { "id": "hi", "type": "text", "text": "Hello", "size": 280, "x": 960, "y": 540, "fill": "#ffffff",
+      "animate": [{ "by": "char", "start": 0.2, "duration": 0.9, "stagger": 0.06, "ease": "back",
+                    "from": { "y": 160, "opacity": 0, "blur": 20 } }] }
+  ]
+}
+```
+
+The full format is in [AGENTS.md](AGENTS.md).
+
+## Limits
+
+No audio, no video footage layers, and no import of After Effects projects. Export needs a browser that can encode H.264 with WebCodecs; it has been tested in Chromium only. Text uses the fonts on your computer, so another computer can draw it differently.
+
+## Develop
+
+No dependencies. Node 22 or later.
+
+```bash
+npm test
+npm run build
+```
+
+MIT license. Not affiliated with Adobe. "After Effects" is a trademark of Adobe.

@@ -1,0 +1,1 @@
+{"name":"tweenbox","version":"0.1.0","private":true,"type":"module","license":"MIT","scripts":{"build":"node build.mjs","test":"node --test test/*.test.mjs"}}

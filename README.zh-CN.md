@@ -1,0 +1,48 @@
+# Tweenbox
+
+**一个 HTML 文件里的动态设计工具。你拖关键帧，你的编程 agent 改同一个项目。**
+
+![用 Tweenbox 做的三支短片](docs/hero.gif)
+
+下载 [`tweenbox.html`](tweenbox.html)，双击打开就能用。不用安装，不用注册，没有服务器，页面也不发任何网络请求。整个编辑器不到 100 KB。
+
+[English](README.md)
+
+## 和 agent 一起做
+
+```bash
+node tweenbox.mjs serve film.json
+```
+
+Claude Code、Codex 或 Cursor 改了 `film.json`，页面会当场更新。你拖动图层或关键帧，改动会存回这个文件。
+
+对 agent 说：
+
+> 修改 film.json。格式看 AGENTS.md，每次改完运行 `node tweenbox.mjs check film.json`。
+
+不用终端也行：在编辑器里点 **Copy for agent**，粘贴到任意聊天里，再把它给你的 JSON 贴回 JSON 标签页。
+
+## 能做什么
+
+- 按字、词、行做动画的文字；图形、SVG 路径、图片、粒子
+- 几乎所有数字和颜色都能打关键帧，有缓动、弹簧、循环和抖动
+- 带景深的镜头、父子层、遮罩、混合模式、模糊、发光、运动模糊、重复器
+- 可以拖动的时间轴，撤销，实时 JSON
+- 在浏览器里导出 MP4，全程在你自己的电脑上
+- 同一台电脑上，同一个项目每次画出的帧都一样
+- 报错会指出具体字段，并提示正确写法
+
+## 目前做不到
+
+没有音频，不能放视频素材，不能导入 After Effects 工程。导出需要浏览器支持用 WebCodecs 编码 H.264，目前只在 Chromium 内核里测过。文字用你电脑上的字体，换一台电脑可能画得不一样。
+
+## 开发
+
+没有依赖，需要 Node 22 或更新版本。
+
+```bash
+npm test
+npm run build
+```
+
+MIT 许可证。与 Adobe 无关。After Effects 是 Adobe 的商标。

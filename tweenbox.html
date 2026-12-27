@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'self'">
+<title>Tweenbox</title><style>:root{--bg:#0c0d11;--p:#14161c;--l:#262a34;--t:#e9ebf1;--m:#939bab;--a:#ff6a3d;--k:#ffd23f}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}body{display:grid;grid-template-rows:48px minmax(0,1fr) minmax(170px,36vh);background:var(--bg);color:var(--t);font:13px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit;background:#1c1f28;border:1px solid var(--l);border-radius:6px;padding:5px 10px}button{cursor:pointer}button:hover{background:#282d39}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:2px solid var(--a);outline-offset:1px}
+header{display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--l);background:var(--p);white-space:nowrap;overflow-x:auto}.sp{flex:1}.logo{display:flex;align-items:center;gap:8px;font-size:15px;letter-spacing:-.02em;margin-right:6px}.logo i{width:13px;height:13px;background:var(--a);transform:rotate(45deg);border-radius:2px}.hot{background:var(--a);border-color:var(--a);color:#180800;font-weight:650}.hot:hover{background:#ff8460}#name{color:var(--m)}#link{color:#4fe0a8}
+main{display:grid;grid-template-columns:292px minmax(0,1fr);min-height:0}#left{border-right:1px solid var(--l);background:var(--p);display:flex;flex-direction:column;min-height:0}
+.head{color:var(--m);padding:10px 12px 4px}#add{display:flex;flex-wrap:wrap;gap:4px;padding:0 12px 10px}#add button{padding:3px 8px}.tabs{display:flex;border-block:1px solid var(--l)}.tabs button{flex:1;border:0;border-radius:0;background:none;color:var(--m);padding:8px}.tabs [aria-selected=true]{color:var(--t);box-shadow:inset 0 -2px var(--a)}
+#panel{overflow:auto;flex:1;padding:8px 12px 20px;min-height:0}.row{display:grid;grid-template-columns:22px 92px minmax(0,1fr);align-items:center;gap:4px;margin:3px 0}.row label{color:var(--m);overflow:hidden;text-overflow:ellipsis}.row input,.row select,.row textarea{width:100%;min-width:0;padding:3px 7px}.row input[type=checkbox]{width:auto;justify-self:start}.row input[type=color]{padding:1px;height:26px}.col{display:grid;grid-template-columns:44px 1fr;gap:4px}
+.key{border:0;background:none;padding:0;width:20px;height:22px;color:#555d6d;font-size:14px}.key.on{color:var(--k)}.key.at{color:var(--a)}h3{font-size:12px;color:var(--t);margin:14px 0 4px;font-weight:650}.empty{color:var(--m)}#json{width:100%;height:calc(100% - 40px);min-height:160px;resize:none;font:11.5px/1.5 ui-monospace,Menlo,monospace;tab-size:2}
+#stage{position:relative;overflow:hidden;background:repeating-conic-gradient(#111319 0 25%,#0e1015 0 50%) 0 0/24px 24px}#stage canvas{position:absolute}#view{box-shadow:0 12px 60px #000a}#over{touch-action:none;outline-offset:-1px}#error{position:absolute;left:12px;right:12px;bottom:12px;background:#3a1216;border:1px solid #a33;border-radius:8px;padding:10px 12px;white-space:pre-wrap;max-height:45%;overflow:auto;user-select:text}
+footer{border-top:1px solid var(--l);background:var(--p);display:flex;flex-direction:column;min-height:0}#bar{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--l)}.round{width:32px;height:28px;padding:0}#time{font-variant-numeric:tabular-nums;min-width:130px}#hint{color:var(--m)}#tl{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}#lines{display:block;touch-action:none;outline-offset:-2px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:#fff;color:#111;padding:8px 14px;border-radius:8px;transition:.2s;pointer-events:none;max-width:80vw}#toast.on{opacity:1;transform:translate(-50%,0)}dialog{background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:12px;width:min(400px,90vw)}dialog::backdrop{background:#000a}progress{width:100%;accent-color:var(--a)}h2{font-size:16px;margin:0 0 12px}
+@media(max-width:760px){main{grid-template-columns:200px 1fr}#hint{display:none}}@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+#over:focus-visible,#lines:focus-visible{outline-width:1px}
+#notice{position:absolute;left:12px;right:12px;top:12px;background:#3a2c08;border:1px solid #a8801c;border-radius:8px;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}#demos{width:88px}
+</style></head>
+<body>
+<header><b class="logo"><i></i>Tweenbox</b><select id="demos" aria-label="Open an example or recent work"></select><span id="name"></span><span class="sp"></span><span id="link" hidden></span>
+<button id="undo" title="Undo (Cmd/Ctrl+Z)">Undo</button><button id="redo" title="Redo (Shift+Cmd/Ctrl+Z)">Redo</button><button id="open">Open file</button><button id="save">Save JSON</button><button id="agent">Copy for agent</button><button id="export" class="hot">Export MP4</button></header>
+<main><aside id="left"><div class="head">Add</div><div id="add"></div><div class="tabs" role="tablist"><button id="tabP" role="tab">Properties</button><button id="tabJ" role="tab">JSON</button></div><div id="panel"></div></aside>
+<section id="stage"><canvas id="view"></canvas><canvas id="over" tabindex="0" aria-label="Canvas. Drag to move a layer, arrow keys nudge it."></canvas><div id="notice" role="status" hidden></div><div id="error" role="alert" hidden></div></section></main>
+<footer><div id="bar"><button id="play" class="round" aria-label="Play or pause (Space)">▶</button><button id="home" title="Go to start (Home)">Start</button><output id="time"></output><span class="sp"></span><span id="hint"></span></div><div id="tl"><canvas id="lines" tabindex="0" aria-label="Timeline. Drag layer bars and keyframes."></canvas></div></footer>
+<div id="toast" role="status"></div><dialog id="dlg"><h2 id="dlgT"></h2><progress id="prog" max="1" value="0"></progress><p id="dlgM"></p><button id="cancel">Cancel</button></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script type="module">// Pure functions: no DOM, no clock, no Math.random. Same document and time in, same values out.
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+
+function bezier(x1, y1, x2, y2) {
+  const f = (a, b, s) => 3 * (1 - s) * (1 - s) * s * a + 3 * (1 - s) * s * s * b + s * s * s;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let lo = 0, hi = 1, s = x;
+    for (let i = 0; i < 24; i++) { if (f(x1, x2, s) < x) lo = s; else hi = s; s = (lo + hi) / 2; }
+    return f(y1, y2, s);
+  };
+}
+const EASES = {
+  linear: (x) => x,
+  hold: (x) => (x >= 1 ? 1 : 0),
+  in: bezier(0.55, 0, 1, 0.45),
+  out: bezier(0.16, 1, 0.3, 1),
+  inOut: bezier(0.76, 0, 0.24, 1),
+  back: bezier(0.34, 1.56, 0.64, 1),
+  spring: (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.exp(-6.5 * x) * Math.cos(13 * x) * (1 - x ** 6)),
+  bounce: (x) => {
+    const n = 7.5625, d = 2.75;
+    if (x < 1 / d) return n * x * x;
+    if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75;
+    if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375;
+    return n * (x -= 2.625 / d) * x + 0.984375;
+  },
+};
+const bezCache = new Map();
+function ease(e, x) {
+  x = clamp(x);
+  if (Array.isArray(e)) {
+    const k = e.join();
+    if (!bezCache.has(k)) bezCache.set(k, bezier(...e));
+    return bezCache.get(k)(x);
+  }
+  return (EASES[e] || EASES.out)(x);
+}
+
+function hash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// Smooth 1D noise in -1..1
+function noise(x, seed) {
+  const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
+  const at = (n) => rng(hash(seed + ":" + n))() * 2 - 1;
+  return at(i) * (1 - u) + at(i + 1) * u;
+}
+
+function parseColor(c) {
+  let h = String(c).slice(1);
+  if (h.length === 3 || h.length === 4) h = [...h].map((x) => x + x).join("");
+  return [0, 2, 4, 6].map((i) => (i < h.length ? parseInt(h.slice(i, i + 2), 16) : 255));
+}
+const isColor = (c) => typeof c === "string" && /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c);
+function mix(a, b, k) {
+  if (typeof a === "number") return a + (b - a) * k;
+  const A = parseColor(a), B = parseColor(b);
+  return "#" + A.map((v, i) => Math.round(clamp(v + (B[i] - v) * k, 0, 255)).toString(16).padStart(2, "0")).join("");
+}
+// Written times are rounded, so a time this close to a key or a layer edge counts as on it.
+const EPS = 6e-4;
+const isAnimated = (p) => !!p && typeof p === "object" && !Array.isArray(p);
+
+function valueAt(p, t, seed = "") {
+  if (!isAnimated(p)) return p;
+  const ks = p.keys;
+  let v = p.value;
+  if (ks && ks.length) {
+    const a = ks[0].t, b = ks[ks.length - 1].t, len = b - a;
+    let q = t;
+    if (p.loop && len > 0 && t > b) {
+      const n = Math.floor((t - a) / len), r = (t - a) - n * len;
+      q = p.loop === "pingpong" && n % 2 ? b - r : a + r;
+    }
+    if (q <= a) v = ks[0].v;
+    else if (q >= b - EPS) v = ks[ks.length - 1].v;
+    else {
+      let i = 0;
+      while (i < ks.length - 2 && ks[i + 1].t <= q + EPS) i++;
+      const k0 = ks[i], k1 = ks[i + 1];
+      v = k1.t === k0.t ? k1.v : mix(k0.v, k1.v, ease(k0.ease ?? "inOut", (q - k0.t) / (k1.t - k0.t)));
+    }
+  }
+  if (p.wiggle && typeof v === "number") v += noise(t * p.wiggle.freq, seed) * p.wiggle.amp;
+  return v;
+}
+
+const N = (def, min, max) => ({ kind: "number", def, min, max });
+const C = (def) => ({ kind: "color", def });
+const COMMON = {
+  x: N(0), y: N(0), z: N(0), anchorX: N(0), anchorY: N(0), scale: N(100), scaleX: N(100), scaleY: N(100),
+  rotation: N(0), opacity: N(100, 0, 100), blur: N(0, 0, 400), glow: N(0, 0, 400),
+};
+const PAINT = { fill: C(null), fill2: C(null), gradientAngle: N(90), stroke: C(null), strokeWidth: N(0, 0) };
+const TRIM = { trimStart: N(0, 0, 100), trimEnd: N(100, 0, 100), trimOffset: N(0) };
+const TYPES = {
+  text: { ...PAINT, size: N(120, 1), tracking: N(0), leading: N(110) },
+  rect: { ...PAINT, ...TRIM, width: N(400, 0), height: N(240, 0), radius: N(0, 0) },
+  ellipse: { ...PAINT, ...TRIM, width: N(240, 0), height: N(240, 0) },
+  star: { ...PAINT, ...TRIM, points: N(5, 2, 200), outer: N(140, 0), inner: N(60, 0) },
+  path: { ...PAINT, ...TRIM },
+  particles: { fill: C("#ffffff"), rate: N(60, 0, 2000), life: N(2, 0.05, 30), speed: N(200), spread: N(360), direction: N(-90), gravity: N(0), particleSize: N(6, 0), areaWidth: N(0, 0), areaHeight: N(0, 0) },
+  image: { width: N(400, 0), height: N(400, 0) },
+  null: {},
+  camera: {},
+};
+const PLAIN = {
+  id: "string", name: "string", type: "string", in: "number", out: "number", parent: "string", matte: "string", matteInvert: "boolean",
+  blend: "string", motionBlur: "boolean", hidden: "boolean", locked: "boolean", repeat: "object",
+  text: "string", font: "string", weight: "number", align: "string", animate: "array", d: "string", src: "string", cap: "string", seed: "number",
+};
+const BLENDS = ["normal", "add", "screen", "multiply", "overlay", "difference", "exclusion", "color-dodge", "soft-light", "hard-light", "lighten", "darken"];
+const ANIM_KEYS = ["x", "y", "scale", "rotation", "opacity", "blur"];
+
+function propsFor(type) { return { ...COMMON, ...(TYPES[type] || {}) }; }
+function get(layer, name, t) {
+  const v = valueAt(layer[name], t, layer.id + "." + name);
+  return v === undefined ? propsFor(layer.type)[name]?.def : v;
+}
+
+const near = (w, list) => {
+  const d = (a, b) => {
+    const m = [...Array(b.length + 1).keys()];
+    for (let i = 1; i <= a.length; i++) { let p = m[0]; m[0] = i; for (let j = 1; j <= b.length; j++) { const q = m[j]; m[j] = Math.min(m[j] + 1, m[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } }
+    return m[b.length];
+  };
+  const s = list.map((x) => [d(String(w).toLowerCase(), x.toLowerCase()), x]).sort((a, b) => a[0] - b[0])[0];
+  return s && s[0] <= Math.max(2, String(w).length / 3) ? ` Did you mean "${s[1]}"?` : "";
+};
+
+function validate(doc) {
+  const errs = [], bad = (path, message) => { if (errs.length < 200) errs.push({ path, message }); };
+  // Suggestions are slow on long names and big files, so only the first few short ones get them.
+  const hint = (w, list) => (errs.length < 20 && String(w).length <= 40 ? near(w, list.slice(0, 200)) : "");
+  const num = (v) => typeof v === "number" && Number.isFinite(v);
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return [{ path: "", message: "The project must be a JSON object." }];
+  const range = (k, a, b) => { if (!num(doc[k]) || doc[k] < a || doc[k] > b) bad(k, `Must be a number from ${a} to ${b}.`); };
+  range("width", 16, 7680); range("height", 16, 7680); range("fps", 1, 120); range("duration", 0.05, 600);
+  if (doc.background !== undefined && !isColor(doc.background)) bad("background", 'Must be a hex color such as "#0b0b10".');
+  for (const k of Object.keys(doc)) if (!["version", "name", "width", "height", "fps", "duration", "background", "layers"].includes(k)) bad(k, "Unknown field." + hint(k, ["version", "name", "width", "height", "fps", "duration", "background", "layers"]));
+  if (doc.name !== undefined && typeof doc.name !== "string") bad("name", "Must be text.");
+  if (!Array.isArray(doc.layers)) { bad("layers", "Must be a list of layers. The first one is drawn at the back."); return errs; }
+  if (doc.layers.length > 1000) { bad("layers", "At most 1000 layers."); return errs; }
+  const checkEase = (e, p) => {
+    if (e === undefined) return;
+    if (Array.isArray(e)) { if (e.length !== 4 || !e.every(num) || e[0] < 0 || e[0] > 1 || e[2] < 0 || e[2] > 1) bad(p, "A bezier ease is 4 numbers [x1,y1,x2,y2], with x1 and x2 from 0 to 1."); }
+    else if (!Object.hasOwn(EASES, e)) bad(p, `Unknown ease. Use one of ${Object.keys(EASES).join(", ")} or [x1,y1,x2,y2].`);
+  };
+  const checkVal = (v, spec, p) => {
+    if (spec.kind === "color") { if (!isColor(v)) bad(p, 'Must be a hex color such as "#ff5a36".'); }
+    else if (!num(v)) bad(p, "Must be a number.");
+    else if (spec.min !== undefined && v < spec.min) bad(p, `Must be ${spec.min} or more.`);
+    else if (spec.max !== undefined && v > spec.max) bad(p, `Must be ${spec.max} or less.`);
+  };
+  const ids = new Map();
+  let work = 0;
+  doc.layers.forEach((l, i) => {
+    const at = `layers[${i}]`;
+    if (!l || typeof l !== "object" || Array.isArray(l)) return bad(at, "A layer must be an object.");
+    if (typeof l.id !== "string" || !l.id) bad(at + ".id", "Every layer needs a unique text id.");
+    else if (ids.has(l.id)) bad(at + ".id", `"${l.id}" is already used by layers[${ids.get(l.id)}]. Ids must be unique.`);
+    else ids.set(l.id, i);
+    if (typeof l.type !== "string" || !Object.hasOwn(TYPES, l.type)) return bad(at + ".type", `Must be one of ${Object.keys(TYPES).join(", ")}.` + hint(l.type, Object.keys(TYPES)));
+    const specs = propsFor(l.type);
+    for (const [k, v] of Object.entries(l)) {
+      const p = `${at}.${k}`;
+      if (Object.hasOwn(specs, k)) {
+        if (!isAnimated(v)) { checkVal(v, specs[k], p); continue; }
+        for (const q of Object.keys(v)) if (!["keys", "value", "loop", "wiggle"].includes(q)) bad(`${p}.${q}`, "Unknown field. An animated value has keys or value, and optional loop and wiggle.");
+        if (v.keys === undefined && v.value === undefined) bad(p, 'Needs "keys": [{"t": seconds, "v": value}] or "value".');
+        if (v.value !== undefined) checkVal(v.value, specs[k], p + ".value");
+        if (v.keys !== undefined) {
+          if (!Array.isArray(v.keys) || !v.keys.length) bad(p + ".keys", "Must be a list with at least one key.");
+          else v.keys.forEach((key, j) => {
+            const kp = `${p}.keys[${j}]`;
+            if (!key || typeof key !== "object") return bad(kp, 'Must look like {"t": 0.5, "v": 100}.');
+            if (!num(key.t)) bad(kp + ".t", "Must be a time in seconds.");
+            else if (j && num(v.keys[j - 1]?.t) && key.t < v.keys[j - 1].t) bad(kp + ".t", `Keys must be in time order, but ${key.t} comes after ${v.keys[j - 1].t}.`);
+            checkVal(key.v, specs[k], kp + ".v"); checkEase(key.ease, kp + ".ease");
+          });
+        }
+        if (v.loop !== undefined && !["cycle", "pingpong"].includes(v.loop)) bad(p + ".loop", 'Must be "cycle" or "pingpong".');
+        if (v.wiggle !== undefined && (!v.wiggle || !num(v.wiggle.freq) || !num(v.wiggle.amp))) bad(p + ".wiggle", 'Must look like {"freq": 2, "amp": 20}.');
+      } else if (Object.hasOwn(PLAIN, k)) {
+        const w = PLAIN[k], ok = w === "array" ? Array.isArray(v) : w === "object" ? isAnimated(v) : w === "number" ? num(v) : typeof v === w;
+        if (!ok) bad(p, `Must be ${w === "array" ? "a list" : w === "object" ? "an object" : "a " + w}.`);
+      } else bad(p, `A ${l.type} layer has no "${k}".` + hint(k, [...Object.keys(specs), ...Object.keys(PLAIN)]));
+    }
+    if (num(l.in) && num(l.out) && l.out <= l.in) bad(at + ".out", "Must be later than in.");
+    if (num(l.weight) && (l.weight < 1 || l.weight > 1000)) bad(at + ".weight", "Must be from 1 to 1000.");
+    const most = (k) => { const v = l[k], def = specs[k].def; return !isAnimated(v) ? (num(v) ? v : def) : Array.isArray(v.keys) ? Math.max(0, ...v.keys.slice(0, 5000).map((q) => (num(q?.v) ? q.v : 0))) : num(v.value) ? v.value : def; };
+    const copies = num(l.repeat?.count) ? l.repeat.count : 1;
+    if (l.type === "particles" && most("rate") * most("life") * 1.3 * copies > 20000) bad(at + ".rate", "Too many particles at once. Keep rate x life x repeat count under 15000.");
+    if (l.type === "text" && typeof l.text === "string" && l.text.length * copies > 20000) bad(at + ".text", "Too much text to draw. Keep letters x repeat count under 20000.");
+    const each = l.type === "particles" ? most("rate") * most("life") * 1.3 : l.type === "text" ? String(l.text).length : 1, set = (k) => l[k] !== undefined && l[k] !== 0;
+    work += (each * copies + 1) * (l.motionBlur ? 8 : 1) + (set("blur") || set("glow") || l.motionBlur || l.matte || (l.blend && l.blend !== "normal") ? 500 : 0);
+    if (l.blend !== undefined && !BLENDS.includes(l.blend)) bad(at + ".blend", `Must be one of ${BLENDS.join(", ")}.`);
+    if (l.type === "text" && typeof l.text !== "string") bad(at + ".text", "A text layer needs text.");
+    if (l.type === "path" && typeof l.d !== "string") bad(at + ".d", "A path layer needs d, an SVG path string.");
+    if (l.type === "image" && !/^data:image\/(png|jpeg|webp|gif|svg\+xml)[;,]/.test(l.src || "")) bad(at + ".src", "Must be an image data URL (data:image/png;base64,...). Remote links are not loaded.");
+    if (isAnimated(l.repeat)) for (const [k, v] of Object.entries(l.repeat)) {
+      if (!["count", "x", "y", "rotation", "scale", "opacity", "delay"].includes(k)) bad(`${at}.repeat.${k}`, "Unknown field. Use count, x, y, rotation, scale, opacity, delay.");
+      else if (!num(v) || (k === "count" && (v < 1 || v > 500 || !Number.isInteger(v)))) bad(`${at}.repeat.${k}`, k === "count" ? "Must be a whole number from 1 to 500." : "Must be a number.");
+    }
+    if (Array.isArray(l.animate)) {
+      if (l.type !== "text") bad(at + ".animate", "Only text layers can animate by letter, word or line.");
+      l.animate.forEach((a, j) => {
+        const p = `${at}.animate[${j}]`;
+        if (!isAnimated(a)) return bad(p, "Must be an object.");
+        if (!["char", "word", "line"].includes(a.by)) bad(p + ".by", 'Must be "char", "word" or "line".');
+        if (a.mode !== undefined && !["in", "out"].includes(a.mode)) bad(p + ".mode", 'Must be "in" or "out".');
+        if (a.order !== undefined && !["forward", "reverse", "center", "random"].includes(a.order)) bad(p + ".order", "Must be forward, reverse, center or random.");
+        for (const k of ["start", "duration", "stagger"]) if (!num(a[k]) || (k !== "start" && a[k] < 0)) bad(`${p}.${k}`, "Must be a number of seconds.");
+        checkEase(a.ease, p + ".ease");
+        if (!isAnimated(a.from)) bad(p + ".from", 'Must look like {"y": 80, "opacity": 0}.');
+        else for (const [k, v] of Object.entries(a.from)) if (!ANIM_KEYS.includes(k) || !num(v)) bad(`${p}.from.${k}`, `Use numbers for ${ANIM_KEYS.join(", ")}.`);
+      });
+    }
+  });
+  if (work > 200000) bad("layers", "The whole project is too heavy to draw. Use fewer particles, letters, copies, or layers with motion blur, blur, glow, masks or blend modes.");
+  doc.layers.forEach((l, i) => {
+    if (!l || typeof l !== "object") return;
+    for (const k of ["parent", "matte"]) if (typeof l[k] === "string") {
+      if (l[k] === l.id) bad(`layers[${i}].${k}`, "A layer cannot point to itself.");
+      else if (!ids.has(l[k])) bad(`layers[${i}].${k}`, `There is no layer with id "${l[k]}".` + hint(l[k], [...ids.keys()]));
+    }
+    const seen = new Set([l.id]); let c = l;
+    while (c && typeof c.parent === "string" && ids.has(c.parent)) { if (seen.has(c.parent)) { if (c.parent !== l.id || l.parent !== l.id) bad(`layers[${i}].parent`, "Parents form a loop."); break; } seen.add(c.parent); c = doc.layers[ids.get(c.parent)]; }
+  });
+  return errs;
+}
+
+// 2D affine matrices [a,b,c,d,e,f]
+const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+const invert = (m) => { const d = m[0] * m[3] - m[1] * m[2]; return d ? [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d] : null; };
+function localMatrix(l, t) {
+  const g = (k) => get(l, k, t), r = (g("rotation") * Math.PI) / 180, s = g("scale") / 100, sx = (g("scaleX") / 100) * s, sy = (g("scaleY") / 100) * s;
+  const c = Math.cos(r), n = Math.sin(r);
+  return mul([c * sx, n * sx, -n * sy, c * sy, g("x"), g("y")], [1, 0, 0, 1, -g("anchorX"), -g("anchorY")]);
+}
+const FOCAL = 1200;
+function cameraAt(doc, t) {
+  const c = doc.layers.find((l) => l.type === "camera" && !l.hidden && isLive(l, t, doc));
+  return c && { x: get(c, "x", t), y: get(c, "y", t), z: get(c, "z", t), r: (get(c, "rotation", t) * Math.PI) / 180 };
+}
+const isLive = (l, t, doc) => t + EPS >= (l.in ?? 0) && t + EPS < (l.out ?? doc.duration);
+// Matrix from layer space to composition pixels, or null when the layer is behind the camera.
+function worldAt(doc, layer, t, cam = cameraAt(doc, t)) {
+  let m = localMatrix(layer, t), z = get(layer, "z", t), p = layer;
+  for (let i = 0; i < 64 && p.parent; i++) { p = doc.layers.find((l) => l.id === p.parent); if (!p) break; m = mul(localMatrix(p, t), m); z += get(p, "z", t); }
+  const cx = doc.width / 2, cy = doc.height / 2, c = cam || { x: cx, y: cy, z: 0, r: 0 };
+  const depth = FOCAL + z - c.z;
+  if (depth < 10) return null;
+  const s = FOCAL / depth, co = Math.cos(-c.r) * s, si = Math.sin(-c.r) * s;
+  return mul(mul([co, si, -si, co, cx, cy], [1, 0, 0, 1, -c.x, -c.y]), m);
+}
+
+function setKey(prop, t, v, fps = 60) {
+  const p = isAnimated(prop) ? structuredClone(prop) : { keys: [] };
+  p.keys ||= []; delete p.value;
+  const i = p.keys.findIndex((k) => Math.abs(k.t - t) < 0.5 / fps);
+  if (i >= 0) p.keys[i].v = v; else p.keys.push({ t: Math.round(t * 1e6) / 1e6, v });
+  p.keys.sort((a, b) => a.t - b.t);
+  return p;
+}
+
+function same(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const k = Object.keys(a);
+  return k.length === Object.keys(b).length && k.every((x) => Object.hasOwn(b, x) && same(a[x], b[x]));
+}
+// Copies the structure but shares strings, so snapshots of a project with large images stay small.
+const copy = (v) => (Array.isArray(v) ? v.map(copy) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v);
+
+const renameIds = (d, names) => (Object.keys(names).length ? { ...d, layers: d.layers.map((l) => { const c = { ...l }; for (const k of ["id", "parent", "matte"]) if (Object.hasOwn(names, c[k])) c[k] = names[c[k]]; return c; }) } : d);
+const dropDead = (layers) => { const ids = new Set(layers.map((l) => l.id)); return layers.map((l) => { const c = { ...l }; for (const k of ["parent", "matte"]) if (c[k] && !ids.has(c[k])) delete c[k]; return c; }); };
+// An older undo step with the other side's change (was -> next) added. Layers that did not exist in that step stay out.
+function carry(step, was, next, renamed = {}) {
+  step = renameIds(step, renamed); was = renameIds(was, renamed);
+  const d = merge3(was, step, next).doc, old = new Set(step.layers.map((l) => l.id)), gone = new Set(was.layers.map((l) => l.id).filter((id) => !old.has(id)));
+  return { ...d, layers: dropDead(d.layers.filter((l) => !gone.has(l.id))) };
+}
+
+// Combines two edits of the same starting project, field by field. Where both changed one field, mine wins and it is listed in conflicts.
+function merge3(base, mine, theirs) {
+  const conflicts = [], renamed = {}, has = (d, id) => d.layers.find((l) => l.id === id);
+  // Two different new layers that happen to share an id are both kept, and mine gets a new id.
+  for (const l of mine.layers) { const t = has(theirs, l.id); if (t && !has(base, l.id) && !same(l, t)) { let n = 2; while (has(mine, `${l.id}-${n}`) || has(theirs, `${l.id}-${n}`)) n++; renamed[l.id] = `${l.id}-${n}`; } }
+  mine = renameIds(mine, renamed);
+  const fields = (b, m, t, at) => {
+    const out = {};
+    for (const k of new Set([...Object.keys(t), ...Object.keys(m)])) {
+      if (k === "layers") continue;
+      let v = m[k];
+      if (same(m[k], b[k])) v = t[k];
+      else if (!same(t[k], b[k]) && !same(t[k], m[k])) conflicts.push(at + k);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  };
+  const [B, M, T] = [base, mine, theirs].map((d) => new Map(d.layers.map((l) => [l.id, l]))), kept = new Map();
+  for (const id of new Set([...T.keys(), ...M.keys()])) {
+    const b = B.get(id), m = M.get(id), t = T.get(id);
+    if (m && t) kept.set(id, fields(b || {}, m, t, id + "."));
+    else if (!b) kept.set(id, m || t);
+    else if (!same(m || t, b)) { kept.set(id, m || t); conflicts.push(id); }
+  }
+  const order = (x) => [...x.keys()], common = (x, y) => order(x).filter((id) => y.has(id)), moved = !same(common(T, B), common(B, T)), [first, second] = moved ? [order(T), order(M)] : [order(M), order(T)];
+  const ids = first.filter((id) => kept.has(id));
+  second.forEach((id, i) => { if (kept.has(id) && !ids.includes(id)) ids.splice(i ? ids.indexOf(second.slice(0, i).findLast((x) => ids.includes(x))) + 1 : 0, 0, id); });
+  const doc = fields(base, mine, theirs, "");
+  doc.layers = dropDead(ids.map((id) => kept.get(id)));
+  return { doc: copy(doc), conflicts, renamed };
+}
+const ORDER = "layer order";
+const sameOrder = (a, b) => same(a.filter((x) => b.includes(x)), b.filter((x) => a.includes(x)));
+// Every field that differs: id is null for project fields, key is null when a whole layer came or went.
+function changes(a, b) {
+  const out = [], put = (id, x, y) => { for (const key of new Set([...Object.keys(x), ...Object.keys(y)])) if (key !== "layers" && !same(x[key], y[key])) out.push({ id, key, from: x[key], to: y[key] }); };
+  put(null, a, b);
+  const A = new Map(a.layers.map((l) => [l.id, l])), B = new Map(b.layers.map((l) => [l.id, l]));
+  for (const id of new Set([...A.keys(), ...B.keys()])) { const x = A.get(id), y = B.get(id); if (x && y) put(id, x, y); else out.push({ id, key: null, from: x, to: y }); }
+  const from = [...A.keys()], to = [...B.keys()];
+  if (!sameOrder(from, to)) out.push({ id: null, key: ORDER, from, to });
+  return out;
+}
+
+// Writes a plain H.264 MP4 from already encoded samples. No audio.
+const enc = new TextEncoder();
+const u32 = (...n) => { const b = new Uint8Array(n.length * 4), d = new DataView(b.buffer); n.forEach((v, i) => d.setUint32(i * 4, v)); return b; };
+const u16 = (...n) => { const b = new Uint8Array(n.length * 2), d = new DataView(b.buffer); n.forEach((v, i) => d.setUint16(i * 2, v)); return b; };
+const cat = (parts) => { const o = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let n = 0; for (const p of parts) { o.set(p, n); n += p.length; } return o; };
+const atom = (type, ...parts) => { const body = cat(parts); return cat([u32(body.length + 8), enc.encode(type), body]); };
+const MATRIX = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
+
+function muxMp4({ width, height, fps, avcC, samples }) {
+  const scale = Math.round(fps * 1000), tick = 1000, n = samples.length, dur = n * tick;
+  const size = samples.reduce((s, x) => s + x.data.length, 0);
+  if (size > 0xfffffff0) throw new Error("The video is over 4 GB. Export a shorter or smaller one.");
+  const ftyp = atom("ftyp", enc.encode("isom"), u32(0x200), enc.encode("isomiso2avc1mp41"));
+  const keys = samples.flatMap((s, i) => (s.key ? [i + 1] : []));
+  const avc1 = atom("avc1", new Uint8Array(6), u16(1), new Uint8Array(16), u16(width, height), u32(0x480000, 0x480000, 0), u16(1), new Uint8Array(32), u16(24, 0xffff), atom("avcC", avcC),
+    atom("colr", enc.encode("nclx"), u16(1, 1, 1), new Uint8Array([0])));
+  const moov = (offset) => atom("moov",
+    atom("mvhd", u32(0, 0, 0, scale, dur, 0x10000), u16(0x100), new Uint8Array(10), MATRIX, new Uint8Array(24), u32(2)),
+    atom("trak", atom("tkhd", u32(3, 0, 0, 1, 0, dur, 0, 0), u16(0, 0, 0, 0), MATRIX, u32(width * 65536, height * 65536)),
+      atom("mdia", atom("mdhd", u32(0, 0, 0, scale, dur), u16(0x55c4, 0)), atom("hdlr", u32(0, 0), enc.encode("vide"), new Uint8Array(12), enc.encode("Video\0")),
+        atom("minf", atom("vmhd", u32(1), new Uint8Array(8)), atom("dinf", atom("dref", u32(0, 1), atom("url ", u32(1)))),
+          atom("stbl", atom("stsd", u32(0, 1), avc1), atom("stts", u32(0, 1, n, tick)), atom("stss", u32(0, keys.length, ...keys)),
+            atom("stsc", u32(0, 1, 1, n, 1)), atom("stsz", u32(0, 0, n), u32(...samples.map((s) => s.data.length))), atom("stco", u32(0, 1, offset)))))));
+  const head = ftyp.length + moov(0).length + 8;
+  return cat([ftyp, moov(head), u32(size + 8), enc.encode("mdat"), ...samples.map((s) => s.data)]);
+}
+
+
+const OPS = { normal: "source-over", add: "lighter" };
+const pool = [];
+let used = 0;
+function surface(w, h) {
+  const c = pool[used] || (pool[used] = document.createElement("canvas"));
+  used++;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const x = c.getContext("2d");
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.filter = "none";
+  x.clearRect(0, 0, w, h);
+  return x;
+}
+const images = new Map();
+function loadImages(doc) {
+  return Promise.all(doc.layers.filter((l) => l.type === "image" && l.src && !images.has(l.src)).map((l) => {
+    const im = new Image(); im.src = l.src;
+    return im.decode().then(() => images.set(l.src, im), () => {});
+  }));
+}
+const FONT = '"Inter","SF Pro Display","Helvetica Neue",Arial,sans-serif';
+let mctx;
+const segmenter = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter() : null;
+const split = (s) => (segmenter ? [...segmenter.segment(s)].map((x) => x.segment) : [...s]);
+
+// Position of every letter, relative to the block centre
+const layouts = new Map();
+function layoutText(l, t) {
+  mctx ||= document.createElement("canvas").getContext("2d");
+  const size = get(l, "size", t), track = (get(l, "tracking", t) / 1000) * size, lead = (get(l, "leading", t) / 100) * size;
+  const font = `${l.weight ?? 700} ${size}px ${l.font ? JSON.stringify(l.font) + "," : ""}${FONT}`;
+  const key = [font, track, lead, l.align, l.text].join("|");
+  if (layouts.has(key)) return layouts.get(key);
+  if (layouts.size > 300) layouts.clear();
+  mctx.font = font;
+  const lines = l.text.split("\n"), glyphs = [];
+  let word = 0, W = 0;
+  const rows = lines.map((s) => {
+    const cs = split(s), long = cs.length > 400; let str = "", sum = 0;
+    const row = cs.map((c, i) => { const w = mctx.measureText(c).width, x = (long ? sum : mctx.measureText(str).width) + i * track; if (long) sum += w; else str += c; return { c, x, w }; });
+    const w = (long ? sum : mctx.measureText(str).width) + Math.max(0, cs.length - 1) * track;
+    W = Math.max(W, w);
+    return { row, w };
+  });
+  const H = lead * (lines.length - 1) + size;
+  rows.forEach(({ row, w }, line) => {
+    const off = l.align === "left" ? -W / 2 : l.align === "right" ? W / 2 - w : -w / 2;
+    let gap = true;
+    for (const g of row) {
+      if (/\s/.test(g.c)) { gap = true; continue; }
+      if (gap) { word++; gap = false; }
+      glyphs.push({ c: g.c, x: off + g.x + g.w / 2, y: -H / 2 + size * 0.5 + line * lead, char: glyphs.length, word: word - 1, line });
+    }
+  });
+  const out = { font, glyphs, W, H, size, counts: { char: glyphs.length, word, line: lines.length } };
+  layouts.set(key, out);
+  return out;
+}
+const shuffles = new Map();
+function order(i, n, how, seed) {
+  if (how === "reverse") return n - 1 - i;
+  if (how === "center") return Math.abs(i - (n - 1) / 2);
+  if (how === "random") {
+    const key = n + ":" + seed;
+    if (!shuffles.has(key)) {
+      if (shuffles.size > 200) shuffles.clear();
+      const r = rng(seed), a = [...Array(n).keys()];
+      for (let k = n - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; }
+      shuffles.set(key, a);
+    }
+    return shuffles.get(key)[i];
+  }
+  return i;
+}
+function paintStyle(ctx, l, t, w, h) {
+  const a = get(l, "fill", t), b = get(l, "fill2", t);
+  if (!a || !b) return a;
+  const r = (get(l, "gradientAngle", t) * Math.PI) / 180, dx = (Math.cos(r) * w) / 2, dy = (Math.sin(r) * h) / 2;
+  const g = ctx.createLinearGradient(-dx, -dy, dx, dy);
+  g.addColorStop(0, a); g.addColorStop(1, b);
+  return g;
+}
+const pathCache = new Map();
+function svgPath(d) {
+  if (!pathCache.has(d)) {
+    if (pathCache.size > 500) pathCache.clear();
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "path"); el.setAttribute("d", d);
+    let len = 0, box = null;
+    try { len = el.getTotalLength(); const pts = []; for (let i = 0; i <= 64 && len; i++) pts.push(el.getPointAtLength((len * i) / 64)); if (pts.length) { const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y); box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; } } catch { /* not a usable path */ }
+    pathCache.set(d, { path: new Path2D(d), len, box });
+  }
+  return pathCache.get(d);
+}
+function shape(l, t) {
+  const g = (k) => get(l, k, t);
+  if (l.type === "path") return svgPath(l.d);
+  const p = new Path2D();
+  let len = 0, w, h;
+  if (l.type === "rect") {
+    w = g("width"); h = g("height"); const r = Math.min(g("radius"), w / 2, h / 2);
+    p.roundRect(-w / 2, -h / 2, w, h, r); len = 2 * (w + h) - 8 * r + 2 * Math.PI * r;
+  } else if (l.type === "ellipse") {
+    w = g("width"); h = g("height"); p.ellipse(0, 0, w / 2, h / 2, -Math.PI / 2, 0, Math.PI * 2);
+    const a = w / 2, b = h / 2; len = Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
+  } else {
+    const n = Math.round(g("points")), R = g("outer"), r = g("inner"); w = h = R * 2; let q = null;
+    for (let i = 0; i <= n * 2; i++) { const a = (i * Math.PI) / n - Math.PI / 2, k = i % 2 ? r : R, pt = [Math.cos(a) * k, Math.sin(a) * k]; if (q) { p.lineTo(...pt); len += Math.hypot(pt[0] - q[0], pt[1] - q[1]); } else p.moveTo(...pt); q = pt; }
+    p.closePath();
+  }
+  return { path: p, len, box: [-w / 2, -h / 2, w / 2, h / 2] };
+}
+function boundsOf(l, t) {
+  if (l.type === "text") { const m = layoutText(l, t); return [-m.W / 2, -m.H / 2, m.W / 2, m.H / 2]; }
+  if (l.type === "image") { const w = get(l, "width", t), h = get(l, "height", t); return [-w / 2, -h / 2, w / 2, h / 2]; }
+  if (l.type === "null" || l.type === "camera") return [-40, -40, 40, 40];
+  if (l.type === "particles") { const w = Math.max(80, get(l, "areaWidth", t)), h = Math.max(80, get(l, "areaHeight", t)); return [-w / 2, -h / 2, w / 2, h / 2]; }
+  return shape(l, t).box || [-40, -40, 40, 40];
+}
+
+function drawText(ctx, l, t) {
+  const m = layoutText(l, t), fill = paintStyle(ctx, l, t, m.W, m.H) ?? "#ffffff", sw = get(l, "strokeWidth", t), stroke = get(l, "stroke", t);
+  ctx.font = m.font; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+  const base = ctx.globalAlpha, start = l.in ?? 0;
+  for (const g of m.glyphs) {
+    let x = 0, y = 0, s = 1, r = 0, o = 1, b = 0;
+    for (const a of l.animate || []) {
+      const i = order(g[a.by], m.counts[a.by], a.order, hash(l.id));
+      let k = ease(a.ease ?? "out", a.duration ? (t - start - a.start - i * a.stagger) / a.duration : t - start - a.start - i * a.stagger >= 0 ? 1 : 0);
+      if (a.mode !== "out") k = 1 - k;
+      const f = a.from;
+      x += (f.x || 0) * k; y += (f.y || 0) * k; r += (f.rotation || 0) * k; b += (f.blur || 0) * Math.max(0, k);
+      if (f.scale !== undefined) s *= 1 + (f.scale / 100 - 1) * k;
+      if (f.opacity !== undefined) o *= Math.min(1, Math.max(0, 1 + (f.opacity / 100 - 1) * k));
+    }
+    if (o <= 0.002 || s === 0) continue;
+    ctx.save();
+    ctx.globalAlpha = base * o;
+    // Canvas filters work in device pixels, so scale the blur with the current matrix.
+    if (b > 0.2) { const q = ctx.getTransform(); ctx.filter = `blur(${b * Math.hypot(q.a, q.b)}px)`; }
+    const plain = x === 0 && y === 0 && s === 1 && r === 0;
+    if (!plain) { ctx.translate(g.x + x, g.y + y); ctx.rotate((r * Math.PI) / 180); ctx.scale(s, s); ctx.translate(-g.x, -g.y); }
+    if (stroke && sw) { ctx.strokeStyle = stroke; ctx.lineWidth = sw; ctx.strokeText(g.c, g.x, g.y); }
+    if (get(l, "fill", t) !== null || !stroke) { ctx.fillStyle = fill; ctx.fillText(g.c, g.x, g.y); }
+    ctx.restore();
+  }
+}
+function drawParticles(ctx, l, t) {
+  const g = (k) => get(l, k, t), start = l.in ?? 0, rate = g("rate"), life = g("life"), age0 = t - start;
+  if (rate <= 0) return;
+  const last = Math.floor(age0 * rate), first = Math.max(0, last - 20000, Math.ceil((age0 - life * 1.3) * rate));
+  const base = ctx.globalAlpha, seed = hash(l.id + (l.seed ?? 0));
+  const dir = g("direction"), spread = g("spread"), speed = g("speed"), grav = g("gravity"), size = g("particleSize"), aw = g("areaWidth"), ah = g("areaHeight");
+  ctx.fillStyle = g("fill");
+  for (let i = first; i <= last; i++) {
+    const r = rng(seed + i * 7919), L = life * (0.7 + r() * 0.6), a = age0 - i / rate;
+    const an = ((dir + (r() - 0.5) * spread) * Math.PI) / 180, v = speed * (0.4 + r() * 0.6), px = (r() - 0.5) * aw, py = (r() - 0.5) * ah, sz = size * (0.4 + r() * 0.9);
+    if (a < 0 || a >= L) continue;
+    const k = a / L;
+    ctx.globalAlpha = base * Math.min(1, k * 8) * (1 - k);
+    ctx.beginPath(); ctx.arc(px + Math.cos(an) * v * a, py + Math.sin(an) * v * a + 0.5 * grav * a * a, Math.max(0, (sz / 2) * (1 - k * 0.5)), 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = base;
+}
+function drawContent(ctx, l, t) {
+  if (l.type === "text") return drawText(ctx, l, t);
+  if (l.type === "particles") return drawParticles(ctx, l, t);
+  if (l.type === "image") { const im = images.get(l.src), w = get(l, "width", t), h = get(l, "height", t); if (im) ctx.drawImage(im, -w / 2, -h / 2, w, h); return; }
+  if (l.type === "null" || l.type === "camera") return;
+  const { path, len, box } = shape(l, t);
+  const fill = paintStyle(ctx, l, t, box ? box[2] - box[0] : 1, box ? box[3] - box[1] : 1), stroke = get(l, "stroke", t), sw = get(l, "strokeWidth", t);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
+  if (stroke && sw) {
+    const a = get(l, "trimStart", t) / 100, b = get(l, "trimEnd", t) / 100, on = Math.max(0, b - a) * len;
+    if (on <= 0) return;
+    ctx.save();
+    if (on < len) {
+      const f = a + get(l, "trimOffset", t) / 100, from = (f - Math.floor(f)) * len;
+      // The long gap keeps the pattern from starting again at the end of the path, which would leave a dot there.
+      ctx.setLineDash([on, from + on <= len + 1e-6 ? len * 2 : len - on]); ctx.lineDashOffset = -from;
+    }
+    ctx.strokeStyle = stroke; ctx.lineWidth = sw; ctx.lineCap = l.cap === "butt" ? "butt" : "round"; ctx.lineJoin = "round"; ctx.stroke(path);
+    ctx.restore();
+  }
+}
+function drawLayer(ctx, doc, l, t, scale, alpha = 1) {
+  const n = l.repeat?.count ?? 1, R = l.repeat || {};
+  for (let i = n - 1; i >= 0; i--) {
+    const q = t - i * (R.delay || 0), m = worldAt(doc, l, q, cameraAt(doc, t));
+    if (!m) continue;
+    const o = (get(l, "opacity", q) / 100) * Math.max(0, 1 + (i * (R.opacity || 0)) / 100);
+    if (o <= 0) continue;
+    ctx.save();
+    ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.transform(...m);
+    if (i) { const ax = get(l, "anchorX", q), ay = get(l, "anchorY", q); ctx.translate(ax + i * (R.x || 0), ay + i * (R.y || 0)); ctx.rotate((i * (R.rotation || 0) * Math.PI) / 180); const s = Math.pow((R.scale ?? 100) / 100, i); ctx.scale(s, s); ctx.translate(-ax, -ay); }
+    ctx.globalAlpha = alpha * o;
+    drawContent(ctx, l, q);
+    ctx.restore();
+  }
+}
+// Motion blur: averages 8 moments in pairs. Adding all of them at 1/8 strength would lose colour steps to rounding.
+function blurred(draw, W, H, from, step, n) {
+  const slot = used;
+  if (n === 1) { const s = surface(W, H); draw(s, from); return s; }
+  const a = blurred(draw, W, H, from, step, n / 2); used = slot + 1;
+  const b = blurred(draw, W, H, from + (step * n) / 2, step, n / 2); used = slot + 1;
+  a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; a.filter = "none";
+  a.globalCompositeOperation = "destination-in"; a.fillStyle = "rgba(0,0,0,0.5)"; a.fillRect(0, 0, W, H);
+  a.globalCompositeOperation = "lighter"; a.globalAlpha = 0.5; a.drawImage(b.canvas, 0, 0);
+  a.globalAlpha = 1; a.globalCompositeOperation = "source-over";
+  return a;
+}
+function renderFrame(ctx, doc, t, { scale = 1, motionBlur = true, transparent = false } = {}) {
+  const W = Math.round(doc.width * scale), H = Math.round(doc.height * scale);
+  used = 0;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none";
+  ctx.clearRect(0, 0, W, H);
+  if (!transparent) { ctx.fillStyle = doc.background ?? "#000000"; ctx.fillRect(0, 0, W, H); }
+  const byId = new Map(doc.layers.map((l) => [l.id, l])), mattes = new Set(doc.layers.map((l) => l.matte).filter(Boolean));
+  for (const l of doc.layers) {
+    if (l.hidden || mattes.has(l.id) || !isLive(l, t, doc)) continue;
+    const keep = used, blur = get(l, "blur", t) * scale, glow = get(l, "glow", t) * scale, op = OPS[l.blend ?? "normal"] ?? l.blend;
+    const mb = motionBlur && l.motionBlur, matte = l.matte && byId.get(l.matte);
+    if (!mb && !matte && blur < 0.2 && glow < 0.2 && op === "source-over") { drawLayer(ctx, doc, l, t, scale); continue; }
+    const draw = (x, at) => drawLayer(x, doc, l, at, scale), shutter = 0.5 / doc.fps;
+    const s = mb ? blurred(draw, W, H, t - shutter / 2, shutter / 8, 8) : surface(W, H);
+    if (!mb) draw(s, t);
+    if (matte) { const m = surface(W, H); if (isLive(matte, t, doc)) drawLayer(m, doc, matte, t, scale); s.globalCompositeOperation = l.matteInvert ? "destination-out" : "destination-in"; s.drawImage(m.canvas, 0, 0); s.globalCompositeOperation = "source-over"; }
+    ctx.globalCompositeOperation = op;
+    if (blur >= 0.2) ctx.filter = `blur(${blur}px)`;
+    ctx.drawImage(s.canvas, 0, 0);
+    if (glow >= 0.2) { ctx.globalCompositeOperation = "lighter"; for (const [k, a] of [[0.35, 0.7], [1, 0.6], [2.2, 0.45]]) { ctx.filter = `blur(${blur + glow * k}px)`; ctx.globalAlpha = a; ctx.drawImage(s.canvas, 0, 0); } }
+    ctx.filter = "none"; ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    used = keep;
+  }
+}
+
+const k = (...a) => ({ keys: a.map(([t, v, ease]) => (ease ? { t, v, ease } : { t, v })) });
+const launch = {
+  version: 1, name: "Launch title", width: 1920, height: 1080, fps: 60, duration: 6, background: "#07070c",
+  layers: [
+    { id: "cam", type: "camera", x: k([0, 900, "inOut"], [6, 1010]), y: 540, z: k([0, -260, "out"], [2.4, 0, "inOut"], [6, 160]), rotation: k([0, -3, "out"], [2.6, 0]) },
+    { id: "wash-a", type: "ellipse", x: k([0, 420, "inOut"], [6, 760]), y: 860, z: 700, width: 1700, height: 900, fill: "#ff3d2e", opacity: 34, blur: 170, blend: "screen" },
+    { id: "wash-b", type: "ellipse", x: k([0, 1620, "inOut"], [6, 1300]), y: 180, z: 700, width: 1500, height: 900, fill: "#2b3cff", opacity: 42, blur: 190, blend: "screen" },
+    { id: "rays", type: "rect", x: 960, y: 540, z: 420, width: 3, height: k([0, 0, "out"], [1.8, 620]), anchorY: 520, fill: "#ffb199", opacity: 26, rotation: k([0, -40, "linear"], [6, 20]), repeat: { count: 72, rotation: 5 }, blend: "screen" },
+    { id: "dust-far", type: "particles", x: 960, y: 620, z: 300, rate: 90, life: 4, speed: 60, spread: 360, gravity: -14, particleSize: 5, areaWidth: 2400, areaHeight: 1200, fill: "#ffd9c7", opacity: 60, blend: "add" },
+    { id: "ring", type: "ellipse", x: 960, y: 540, width: 760, height: 760, stroke: "#ff6a3d", strokeWidth: k([0.2, 26, "out"], [2.2, 3]), trimStart: 0, trimEnd: k([0.2, 0, "inOut"], [1.7, 100]), rotation: k([0, -140, "out"], [3, 0]), glow: 46, scale: k([4.9, 100, "in"], [5.7, 420]), opacity: k([5, 100], [5.6, 0]) },
+    { id: "ticks", type: "rect", x: 960, y: 540, width: 3, height: 26, anchorY: 440, fill: "#ffffff", opacity: k([0.8, 0], [1.4, 55], [4.9, 55], [5.3, 0]), scale: k([0.8, 88, "out"], [2, 100]), rotation: k([0, 0, "linear"], [6, 24]), repeat: { count: 60, rotation: 6 } },
+    { id: "title", type: "text", text: "MOTION", size: 330, weight: 900, tracking: -25, x: 960, y: 520, z: -40, fill: "#ffffff", fill2: "#ffc9b3", gradientAngle: 90, motionBlur: true,
+      animate: [{ by: "char", order: "center", start: 0.55, duration: 1.1, stagger: 0.07, ease: "out", from: { y: 260, scale: 40, rotation: 14, opacity: 0, blur: 26 } }, { by: "char", mode: "out", order: "center", start: 4.7, duration: 0.6, stagger: 0.04, ease: "in", from: { scale: 260, opacity: 0, blur: 30 } }] },
+    { id: "sub", type: "text", text: "in one HTML file", size: 64, weight: 500, tracking: 10, x: 960, y: 745, z: -90, fill: "#ffffff",
+      animate: [{ by: "char", start: 1.5, duration: 0.7, stagger: 0.025, ease: "out", from: { y: 40, opacity: 0, blur: 10 } }, { by: "char", mode: "out", start: 4.6, duration: 0.4, stagger: 0.01, ease: "in", from: { y: -30, opacity: 0 } }] },
+    { id: "sparks", type: "particles", x: 960, y: 540, z: -200, in: 0.6, rate: 60, life: 1.8, speed: 620, spread: 360, gravity: 180, particleSize: 7, fill: "#ffb08a", glow: 14, blend: "add" },
+  ],
+};
+const bars = [38, 52, 47, 71, 66, 88, 124];
+const chart = {
+  version: 1, name: "Data story", width: 1920, height: 1080, fps: 60, duration: 6, background: "#f3efe6",
+  layers: [
+    { id: "disc", type: "ellipse", x: k([0, 1500, "out"], [6, 1420]), y: 330, width: 900, height: 900, fill: "#ffd23f", scale: k([0, 0, "spring"], [1.4, 100]) },
+    { id: "grid", type: "rect", x: 1010, y: 860, width: k([0.2, 0, "out"], [1.3, 1500]), height: 2, fill: "#1b1a17", opacity: 18, repeat: { count: 6, y: -120, delay: 0.06 } },
+    ...bars.map((b, i) => ({ id: "bar-" + (i + 1), type: "rect", x: 380 + i * 205, y: 860, anchorY: 0.5 * b * 5, width: 128, height: b * 5, radius: 14, fill: i === 6 ? "#ff4b2b" : "#1b1a17", scaleY: k([0.5 + i * 0.09, 0, "back"], [1.5 + i * 0.09, 100]) })),
+    { id: "peak-line", type: "path", d: "M380 645 L585 575 L790 600 L995 480 L1200 505 L1405 395 L1610 215", stroke: "#2b46ff", strokeWidth: 12, trimEnd: k([1.9, 0, "inOut"], [3.3, 100]) },
+    { id: "dot", type: "ellipse", x: 1610, y: 215, width: 46, height: 46, fill: "#2b46ff", scale: k([3.2, 0, "spring"], [4.2, 100]) },
+    { id: "pulse", type: "ellipse", x: 1610, y: 215, in: 3.3, width: 46, height: 46, stroke: "#2b46ff", strokeWidth: 5, scale: { keys: [{ t: 3.3, v: 100, ease: "out" }, { t: 4.5, v: 420 }], loop: "cycle" }, opacity: { keys: [{ t: 3.3, v: 90, ease: "out" }, { t: 4.5, v: 0 }], loop: "cycle" } },
+    { id: "head", type: "text", text: "Seven weeks.\nOne curve.", align: "left", size: 128, weight: 900, tracking: -30, leading: 100, x: 690, y: 210, fill: "#1b1a17", animate: [{ by: "word", start: 0.2, duration: 0.9, stagger: 0.12, ease: "back", from: { y: 120, rotation: 8, opacity: 0 } }] },
+    { id: "note", type: "text", text: "sample data", align: "left", size: 34, weight: 600, x: 380, y: 925, fill: "#1b1a17", opacity: 60 },
+  ],
+};
+const logo = {
+  version: 1, name: "Logo reveal", width: 1080, height: 1080, fps: 60, duration: 5, background: "#101418",
+  layers: [
+    { id: "glow", type: "ellipse", x: 540, y: 560, width: 900, height: 700, fill: "#14e0a1", opacity: k([0, 0], [1.6, 26]), blur: 160, blend: "screen" },
+    { id: "rig", type: "null", x: 540, y: 470, rotation: k([0, -180, "out"], [2, 0]), scale: k([0, 30, "spring"], [1.8, 100]) },
+    { id: "petals", type: "ellipse", parent: "rig", width: 170, height: 330, anchorY: 150, fill: "#14e0a1", fill2: "#2f6bff", opacity: 72, blend: "screen", scaleY: k([0.2, 0, "back"], [1.5, 100]), repeat: { count: 8, rotation: 45, delay: 0.05 } },
+    { id: "core", type: "star", parent: "rig", points: 8, outer: k([1, 0, "spring"], [2.2, 74]), inner: k([1, 0, "spring"], [2.2, 44]), fill: "#ffffff", glow: 30 },
+    { id: "orbit", type: "ellipse", x: 540, y: 470, width: 720, height: 720, stroke: "#ffffff", strokeWidth: 3, opacity: 45, trimStart: k([0.4, 0, "inOut"], [2.4, 62]), trimEnd: k([0.4, 0, "inOut"], [2, 92]), rotation: k([0, 0, "linear"], [5, 160]) },
+    { id: "plate", type: "rect", x: 540, y: 930, width: 900, height: 150, fill: "#ffffff" },
+    { id: "word", type: "text", text: "northbloom", size: 132, weight: 800, tracking: -30, x: 540, y: 930, fill: "#ffffff", matte: "plate", animate: [{ by: "char", start: 1.5, duration: 0.9, stagger: 0.045, ease: "out", from: { y: 170 } }] },
+    { id: "bits", type: "particles", x: 540, y: 470, in: 1.1, rate: 45, life: 1.7, speed: 420, particleSize: 9, fill: "#9dffdf", blend: "add" },
+  ],
+};
+const DEMOS = [launch, chart, logo];
+
+
+const $ = (id) => document.getElementById(id);
+const clone = copy;
+let doc = clone(DEMOS[0]), sel = null, t = 0, playing = false, started = 0, from = 0, tab = "P", past = [], future = [], dirty = true, keySel = null, exporting = false;
+const view = $("view"), over = $("over"), lines = $("lines"), vctx = view.getContext("2d"), octx = over.getContext("2d"), lctx = lines.getContext("2d");
+const layer = () => doc.layers.find((l) => l.id === sel), num = (v) => Math.round(v * 100) / 100;
+const toast = (m) => { $("toast").textContent = m; $("toast").classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => $("toast").classList.remove("on"), 2600); };
+let errorKind = "";
+const showError = (e, kind = "") => { errorKind = e ? kind : ""; $("error").hidden = !e; $("error").textContent = e || ""; };
+const listErrors = (es) => es.slice(0, 8).map((e) => `${e.path || "project"}: ${e.message}`).join("\n") + (es.length > 8 ? `\n…and ${es.length - 8} more` : "");
+
+// --- document changes: everything goes through commit(), so undo and the live link see it
+let group = null;
+const remember = (d) => { past.push(d); if (past.length > 100) past.shift(); };
+function commit(fn, tag) {
+  // A document is never changed in place, so undo can keep the old ones as they are.
+  const before = doc, next = clone(doc);
+  fn(next);
+  const errs = validate(next);
+  if (errs.length) { toast(errs[0].message); refresh(); return false; }
+  if (same(next, before)) return true;
+  if (!tag || group !== tag) remember(before);
+  group = tag || null; future = []; doc = next; refresh(); push();
+  return true;
+}
+const editLayer = (fn, tag) => commit((d) => { const l = d.layers.find((x) => x.id === sel); if (l) fn(l, d); }, tag);
+function load(d, { keep = false, send = true } = {}) {
+  const errs = validate(d);
+  if (errs.length) { showError("This project has problems, so the last good version stays on screen.\n" + listErrors(errs)); return false; }
+  showError(""); remember(doc); future = []; group = null; doc = clone(d);
+  if (!keep) { t = 0; sel = null; } t = Math.min(t, lastTime()); if (!layer()) sel = null; keySel = null;
+  if (playing) { from = t; started = performance.now(); }
+  loadImages(doc).then(() => (dirty = true)); fit(); refresh(); if (send) push();
+  return true;
+}
+function undo(a, b) { if (!a.length) return; const now = doc; let d; do d = a.pop(); while (d && (validate(d).length || same(d, now))); if (!d) return refresh(); b.push(now); doc = d; group = null; keySel = null; if (!layer()) sel = null; t = Math.min(t, lastTime()); fit(); refresh(); push(); }
+const lastTime = () => Math.max(0, doc.duration - 1 / doc.fps);
+const seek = (x) => { t = Math.min(lastTime(), Math.max(0, Math.round(x * doc.fps) / doc.fps)); if (playing) { from = t; started = performance.now(); } dirty = true; if (!playing) panel(); };
+function play(on) { playing = on; from = t >= lastTime() - 1e-6 ? 0 : t; if (on) t = from; started = performance.now(); $("play").textContent = on ? "❚❚" : "▶"; dirty = true; if (!on) { t = Math.min(lastTime(), Math.round(t * doc.fps) / doc.fps); panel(); } }
+
+// --- stage
+let box = { x: 0, y: 0, s: 1 };
+function fit() {
+  const r = $("stage").getBoundingClientRect(), pad = 28, dpr = Math.min(2, devicePixelRatio || 1);
+  const s = Math.max(0.02, Math.min((r.width - pad * 2) / doc.width, (r.height - pad * 2) / doc.height));
+  box = { s, x: (r.width - doc.width * s) / 2, y: (r.height - doc.height * s) / 2, dpr };
+  view.width = Math.round(doc.width * s * dpr); view.height = Math.round(doc.height * s * dpr);
+  Object.assign(view.style, { left: box.x + "px", top: box.y + "px", width: doc.width * s + "px", height: doc.height * s + "px" });
+  over.width = r.width * dpr; over.height = r.height * dpr; Object.assign(over.style, { left: 0, top: 0, width: r.width + "px", height: r.height + "px" });
+  lines.style.width = $("tl").clientWidth + "px"; dirty = true;
+}
+function corners(l) {
+  const m = worldAt(doc, l, t); if (!m) return null;
+  const [a, b, c, d] = boundsOf(l, t);
+  return [[a, b], [c, b], [c, d], [a, d]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]);
+}
+function hit(x, y) {
+  for (let i = doc.layers.length - 1; i >= 0; i--) {
+    const l = doc.layers[i]; if (l.hidden || l.locked || !isLive(l, t, doc) || ["camera", "particles"].includes(l.type) || get(l, "opacity", t) < 3 || get(l, "blur", t) > 80) continue;
+    const m = worldAt(doc, l, t), n = m && invert(m); if (!n) continue;
+    const px = n[0] * x + n[2] * y + n[4], py = n[1] * x + n[3] * y + n[5], b = boundsOf(l, t);
+    if (px >= b[0] && px <= b[2] && py >= b[1] && py <= b[3]) return l;
+  }
+}
+function drawOver() {
+  octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, over.width, over.height);
+  const l = layer(); if (!l || playing || l.type === "camera" || !isLive(l, t, doc)) return;
+  const c = corners(l); if (!c) return;
+  octx.setTransform(box.s * box.dpr, 0, 0, box.s * box.dpr, box.x * box.dpr, box.y * box.dpr);
+  octx.strokeStyle = "#ff6a3d"; octx.lineWidth = 1.5 / box.s; octx.beginPath(); c.forEach((p, i) => (i ? octx.lineTo(...p) : octx.moveTo(...p))); octx.closePath(); octx.stroke();
+}
+const at = (e) => { const r = over.getBoundingClientRect(); return [(e.clientX - r.left - box.x) / box.s, (e.clientY - r.top - box.y) / box.s]; };
+const put = (l, k, v) => { l[k] = isAnimated(l[k]) && l[k].keys ? setKey(l[k], t, v, doc.fps) : isAnimated(l[k]) ? { ...l[k], value: v } : v; };
+over.onpointerdown = (e) => {
+  over.focus(); if (playing) play(false);
+  const p = at(e), l = hit(...p); sel = l ? l.id : null; keySel = null; refresh(); if (!l) return;
+  over.setPointerCapture(e.pointerId);
+  const base = still(l, "x"), baseY = still(l, "y"), tag = "drag" + Date.now();
+  // Screen movement to the parent's space
+  const w = worldAt(doc, l, t), loc = localMatrix(l, t), li = invert(loc), par = li && w && invert([w[0] * li[0] + w[2] * li[1], w[1] * li[0] + w[3] * li[1], w[0] * li[2] + w[2] * li[3], w[1] * li[2] + w[3] * li[3], 0, 0]);
+  if (!par) return;
+  over.onpointermove = (m) => { const q = at(m), dx = q[0] - p[0], dy = q[1] - p[1]; if (Math.hypot(dx, dy) * box.s < 3 && group !== tag) return; editLayer((x) => { put(x, "x", num(base + par[0] * dx + par[2] * dy)); put(x, "y", num(baseY + par[1] * dx + par[3] * dy)); }, tag); };
+  over.onpointerup = over.onpointercancel = () => { over.onpointermove = null; group = null; };
+};
+// The value without its wiggle, which is what an edit has to start from.
+const still = (l, k) => get({ ...l, [k]: isAnimated(l[k]) ? { ...l[k], wiggle: undefined } : l[k] }, k, t);
+const withoutKeys = (p, v) => (p.wiggle ? { value: v, wiggle: p.wiggle } : v);
+
+// --- timeline
+const ROW = 26, TOP = 26, LEFT = 210;
+const tx = (time) => LEFT + (time / doc.duration) * (lines.clientWidth - LEFT - 16), xt = (x) => ((x - LEFT) / (lines.clientWidth - LEFT - 16)) * doc.duration;
+function rows() { const out = []; for (let i = doc.layers.length - 1; i >= 0; i--) { const l = doc.layers[i]; out.push({ l }); if (l.id === sel) for (const [k, v] of Object.entries(l)) if (isAnimated(v) && v.keys) out.push({ l, k, keys: v.keys }); } return out; }
+const HUE = { text: "#ff6a3d", rect: "#5b8cff", ellipse: "#38c6b4", star: "#e8b931", path: "#c77dff", particles: "#ff7eb6", image: "#8fd14f", null: "#8b93a3", camera: "#e9ebf1" };
+function drawLines() {
+  const w = lines.clientWidth || $("tl").clientWidth, R = rows(), h = Math.max($("tl").clientHeight, TOP + R.length * ROW + 8), dpr = Math.min(2, devicePixelRatio || 1);
+  if (lines.width !== Math.round(w * dpr) || lines.height !== Math.round(h * dpr)) { lines.width = Math.round(w * dpr); lines.height = Math.round(h * dpr); lines.style.height = h + "px"; }
+  const c = lctx, top = $("tl").scrollTop; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); c.font = "12px Inter,system-ui,sans-serif"; c.textBaseline = "middle";
+  const step = [0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60].find((s) => (s / doc.duration) * (w - LEFT) > 56) || 120;
+  c.fillStyle = "#1d2029"; for (let s = 0; s <= doc.duration + 1e-6; s += step) c.fillRect(tx(s), TOP, 1, h);
+  R.forEach((r, i) => {
+    const y = TOP + i * ROW, l = r.l;
+    if (l.id === sel) { c.fillStyle = r.k ? "#181b23" : "#222735"; c.fillRect(0, y, LEFT, ROW); }
+    if (r.k) {
+      c.fillStyle = "#939bab"; c.fillText(r.k, 34, y + ROW / 2); c.fillStyle = "#2b303c"; c.fillRect(tx(r.keys[0].t), y + ROW / 2, tx(r.keys.at(-1).t) - tx(r.keys[0].t), 1);
+      r.keys.forEach((k, j) => { const on = keySel && keySel.k === r.k && keySel.j === j; c.save(); c.translate(tx(k.t), y + ROW / 2); c.rotate(Math.PI / 4); c.fillStyle = on ? "#fff" : "#ffd23f"; c.fillRect(-5, -5, 10, 10); c.restore(); });
+    } else {
+      c.fillStyle = l.hidden ? "#4a5160" : HUE[l.type]; c.fillRect(12, y + 9, 8, 8); c.fillStyle = l.hidden ? "#5d6473" : "#e9ebf1"; c.save(); c.beginPath(); c.rect(0, y, LEFT - 8, ROW); c.clip(); c.fillText(l.name || l.id, 28, y + ROW / 2); c.restore();
+      const a = tx(l.in ?? 0), b = tx(l.out ?? doc.duration); c.globalAlpha = l.hidden ? 0.25 : l.id === sel ? 1 : 0.62; c.fillStyle = HUE[l.type]; c.beginPath(); c.roundRect(a, y + 5, Math.max(4, b - a), ROW - 10, 4); c.fill(); c.globalAlpha = 1;
+      if (l.id !== sel) { c.fillStyle = "#0009"; for (const v of Object.values(l)) if (isAnimated(v) && v.keys) for (const k of v.keys) c.fillRect(tx(k.t) - 1.5, y + ROW / 2 - 1.5, 3, 3); }
+    }
+  });
+  c.fillStyle = "#14161c"; c.fillRect(0, top, w, TOP); c.fillStyle = "#939bab"; for (let s = 0; s <= doc.duration + 1e-6; s += step) c.fillText(num(s) + "s", tx(s) + 4, top + TOP / 2);
+  const x = tx(t); c.fillStyle = "#ff6a3d"; c.fillRect(x - 0.75, top, 1.5, h); c.beginPath(); c.moveTo(x - 7, top + 4); c.lineTo(x + 7, top + 4); c.lineTo(x + 7, top + 13); c.lineTo(x, top + 21); c.lineTo(x - 7, top + 13); c.fill();
+}
+lines.onpointerdown = (e) => {
+  lines.focus({ preventScroll: true });
+  const r = lines.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, X = (m) => m.clientX - r.left;
+  lines.setPointerCapture(e.pointerId); lines.onpointerup = lines.onpointercancel = () => { lines.onpointermove = null; group = null; };
+  const scrub = () => { keySel = null; seek(xt(x)); lines.onpointermove = (m) => seek(xt(X(m))); };
+  if (y - $("tl").scrollTop < TOP) return scrub();
+  const row = rows()[Math.floor((y - TOP) / ROW)]; if (!row) { sel = null; keySel = null; refresh(); return x > LEFT ? scrub() : undefined; }
+  const tag = "tl" + Date.now(), snap = (v) => Math.round(v * doc.fps) / doc.fps;
+  if (row.k) {
+    const j = row.keys.findLastIndex((k) => Math.abs(tx(k.t) - x) < 8); if (j < 0) return x > LEFT ? scrub() : undefined;
+    keySel = { k: row.k, j }; seek(row.keys[j].t); refresh(); if (row.l.locked) return;
+    const grab = tx(row.keys[j].t) - x;
+    lines.onpointermove = (m) => { if (Math.abs(X(m) - x) < 3 && group !== tag) return; const ks = layer()?.[row.k]?.keys; if (!ks?.[j]) { lines.onpointermove = null; keySel = null; return; } const v = Math.min(ks[j + 1]?.t ?? doc.duration, Math.max(ks[j - 1]?.t ?? 0, snap(xt(X(m) + grab)))); editLayer((l) => { l[row.k].keys[j].t = num6(v); }, tag); seek(v); };
+    return;
+  }
+  sel = row.l.id; keySel = null; refresh();
+  if (row.l.locked || x < LEFT) return; // locked layers can be selected, not changed
+  const a = row.l.in ?? 0, b = row.l.out ?? doc.duration, side = Math.abs(x - tx(a)) < 7 ? "in" : Math.abs(x - tx(b)) < 7 ? "out" : x > tx(a) && x < tx(b) ? "move" : null;
+  if (!side) return scrub();
+  const min = 1 / doc.fps; let done = 0;
+  lines.onpointermove = (m) => { if (Math.abs(X(m) - x) < 3 && group !== tag) return; const d = snap(xt(X(m)) - xt(x)); editLayer((l) => {
+    if (side === "in") l.in = num6(Math.min(b - min, Math.max(0, a + d))); else if (side === "out") l.out = num6(Math.max(a + min, Math.min(doc.duration, b + d)));
+    else { const q = Math.max(-a, d), step = q - done; done = q; l.in = num6(a + q); l.out = num6(b + q); for (const v of Object.values(l)) if (isAnimated(v) && v.keys) for (const key of v.keys) key.t = num6(key.t + step); }
+  }, tag); };
+};
+const num6 = (v) => Math.round(v * 1e6) / 1e6;
+$("tl").onscroll = () => (dirty = true);
+
+// --- side panel
+const el = (tag, a = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(a)) k in n && k !== "list" ? (n[k] = v) : n.setAttribute(k, v); n.append(...kids); return n; };
+const field = (label, input, key) => { input.id = "f-" + label.replace(/\W/g, ""); return el("div", { className: "row" }, key || el("span"), el("label", { textContent: label, htmlFor: input.id, title: label }), input.wrap || input); };
+// The panel is rebuilt after every change. While someone is typing or has a colour picker open it has to wait.
+let typing = false, stale = false, draft = null;
+$("panel").addEventListener("input", (e) => { if (e.target.id !== "json") typing = true; }, true);
+$("panel").addEventListener("change", () => (typing = false), true);
+$("panel").addEventListener("change", (e) => { if (e.target.type === "color") panel(); });
+$("panel").addEventListener("focusout", (e) => setTimeout(() => {
+  if (document.activeElement === e.target) return; // only the window lost focus
+  if (typing || stale) { typing = false; panel(); } }));
+function panel() {
+  if (typing) { stale = true; return; } stale = false;
+  for (const k of "PJ") $("tab" + k).setAttribute("aria-selected", tab === k);
+  const P = $("panel"), focus = P.contains(document.activeElement) ? document.activeElement.id : null;
+  if (tab === "J") {
+    if (draft && $("json")) return; // unapplied text stays
+    const from = draft?.from || doc, a = el("textarea", { id: "json", spellcheck: false, value: draft?.text ?? JSON.stringify(doc, null, 2), oninput: () => (draft = { from, text: a.value }) }); a.setAttribute("aria-label", "Project JSON");
+    const done = () => { draft = null; P.replaceChildren(); panel(); };
+    P.replaceChildren(a, el("button", { textContent: "Apply JSON", onclick: () => {
+      let d; try { d = JSON.parse(a.value); } catch (e) { return showError("This is not valid JSON.\n" + e.message); }
+      const errs = validate(d); if (errs.length) return showError("Not applied.\n" + listErrors(errs));
+      // The project may have changed since this text was made, so combine instead of overwriting.
+      const m = merge3(from, d, doc); if (load(m.doc, { keep: true })) { done(); toast(m.conflicts.length ? "Applied. Your version was used for " + m.conflicts.slice(0, 3).join(", ") : "Applied"); }
+    } }), el("button", { textContent: "Discard", onclick: () => { showError(""); done(); } }));
+    if (focus === "json") a.focus({ preventScroll: true });
+    return;
+  }
+  const l = layer(), top = P.scrollTop;
+  if (!l) {
+    const n = (k, label) => field(label, el("input", { type: "number", step: "any", value: doc[k], onchange: (e) => { if (commit((d) => (d[k] = +e.target.value))) { t = Math.min(t, lastTime()); fit(); } } }));
+    P.replaceChildren(el("h3", { textContent: "Project" }), field("Name", el("input", { value: doc.name || "", onchange: (e) => commit((d) => (d.name = e.target.value)) })), n("width", "Width"), n("height", "Height"), n("fps", "Frame rate"), n("duration", "Seconds"), color("Background", doc.background ?? "#000000", (v) => commit((d) => (d.background = v), "bg")), el("p", { className: "empty", textContent: "Select a layer on the canvas or in the timeline to edit it." }));
+  } else {
+    const out = [el("h3", { textContent: `${l.name || l.id} (${l.type})` })], txt = (k, label, tagName = "input") => field(label, el(tagName, { value: l[k] ?? "", onchange: (e) => editLayer((x) => { if (e.target.value || k === "text") x[k] = e.target.value; else delete x[k]; }) }));
+    const pick = (k, label, opts, def) => field(label, el("select", { onchange: (e) => editLayer((x) => { if (e.target.value === def) delete x[k]; else x[k] = e.target.value; }) }, ...opts.map(([v, n]) => el("option", { value: v, textContent: n ?? v, selected: v === (l[k] ?? def) }))));
+    const bool = (k, label) => field(label, el("input", { type: "checkbox", checked: !!l[k], onchange: (e) => editLayer((x) => { if (e.target.checked) x[k] = true; else delete x[k]; }) }));
+    out.push(txt("name", "Name")); if (l.type === "text") out.push(txt("text", "Text", "textarea"), txt("font", "Font"), pick("align", "Align", [["left"], ["center"], ["right"]], "center")); if (l.type === "path") out.push(txt("d", "SVG path", "textarea"));
+    if (keySel && l[keySel.k]?.keys?.[keySel.j]) { const k = l[keySel.k].keys[keySel.j], cur = Array.isArray(k.ease) ? "custom" : k.ease ?? "inOut"; out.push(el("h3", { textContent: `Keyframe: ${keySel.k} at ${num(k.t)}s` }), field("Ease to next", el("select", { onchange: (e) => e.target.value !== "custom" && editLayer((x) => (x[keySel.k].keys[keySel.j].ease = e.target.value)) }, ...[...Object.keys(EASES), ...(cur === "custom" ? ["custom"] : [])].map((v) => el("option", { value: v, textContent: v, selected: v === cur }))))); }
+    const prop = ([k, spec]) => {
+      const p = l[k], v = still(l, k), keys = isAnimated(p) && p.keys, here = keys && keys.some((q) => Math.abs(q.t - t) < 0.5 / doc.fps);
+      const b = el("button", { className: "key" + (keys ? " on" : "") + (here ? " at" : ""), textContent: here ? "◆" : "◇", title: here ? "Remove this keyframe" : "Add a keyframe here", onclick: () => editLayer((x) => { if (here) { const r = x[k].keys.filter((q) => Math.abs(q.t - t) >= 0.5 / doc.fps); if (r.length) x[k].keys = r; else x[k] = withoutKeys(p, v); keySel = null; } else x[k] = setKey(p, t, v ?? "#ffffff", doc.fps); }) }); b.setAttribute("aria-label", `${here ? "Remove" : "Add"} ${k} keyframe`);
+      if (spec.kind === "color") return color(k, v, (c) => editLayer((x) => put(x, k, c), "c" + k), b, k === "fill" || k === "stroke" || k === "fill2" ? () => editLayer((x) => { delete x[k]; }) : null);
+      return field(k, el("input", { type: "number", step: "any", value: num(v), min: spec.min ?? "", max: spec.max ?? "", onchange: (e) => e.target.value !== "" && editLayer((x) => put(x, k, +e.target.value)) }), b);
+    };
+    out.push(el("h3", { textContent: "Transform" }), ...Object.entries(COMMON).map(prop)); const own = Object.entries(TYPES[l.type]); if (own.length) out.push(el("h3", { textContent: "Look" }), ...own.map(prop));
+    const others = doc.layers.filter((x) => x.id !== l.id).map((x) => [x.id, x.name || x.id]);
+    out.push(el("h3", { textContent: "Layer" }), pick("blend", "Blend", BLENDS.map((b) => [b]), "normal"), pick("parent", "Parent", [["", "None"], ...others], ""), pick("matte", "Mask by", [["", "None"], ...others], ""), bool("motionBlur", "Motion blur"), bool("hidden", "Hidden"), bool("locked", "Locked"));
+    const move = (n) => commit((d) => { const i = d.layers.findIndex((x) => x.id === sel), j = i + n; if (j >= 0 && j < d.layers.length) d.layers.splice(j, 0, ...d.layers.splice(i, 1)); });
+    out.push(el("div", { className: "row", style: "display:flex;margin-top:10px;flex-wrap:wrap" }, el("button", { textContent: "Forward", onclick: () => move(1) }), el("button", { textContent: "Back", onclick: () => move(-1) }), el("button", { textContent: "Duplicate", onclick: duplicate }), el("button", { textContent: "Delete", onclick: removeLayer })));
+    P.replaceChildren(...out);
+  }
+  P.scrollTop = top; if (focus) $(focus)?.focus({ preventScroll: true });
+}
+function color(label, v, set, key, clear) {
+  const c = el("input", { type: "color", value: (v || "#000000").slice(0, 7), oninput: (e) => { hex.value = e.target.value; set(e.target.value); } }); c.setAttribute("aria-label", label + " picker");
+  const hex = el("input", { value: v ?? "", placeholder: "none", onchange: (e) => (e.target.value ? set(e.target.value) : clear?.()) }); hex.wrap = el("div", { className: "col" }, c, hex);
+  return field(label, hex, key);
+}
+const fresh = (base) => { let i = 1; while (doc.layers.some((l) => l.id === `${base}-${i}`)) i++; return `${base}-${i}`; };
+const duplicate = () => { const l = layer(); if (!l) return; const id = fresh(l.id); if (commit((d) => { const i = d.layers.findIndex((x) => x.id === l.id); d.layers.splice(i + 1, 0, { ...clone(l), id, name: (l.name || l.id) + " copy" }); })) { sel = id; refresh(); } };
+const removeLayer = () => { const id = sel; if (!id) return; if (layer()?.locked) return toast("This layer is locked."); if (commit((d) => { d.layers = d.layers.filter((l) => l.id !== id); for (const l of d.layers) for (const k of ["parent", "matte"]) if (l[k] === id) delete l[k]; })) { sel = null; keySel = null; refresh(); } };
+const NEW = { text: { text: "Type here", size: 160, fill: "#ffffff" }, rect: { fill: "#5b8cff", radius: 24 }, ellipse: { fill: "#38c6b4" }, star: { fill: "#ffd23f" }, path: { d: "M-300 0 C-150 -200 150 200 300 0", stroke: "#c77dff", strokeWidth: 14 }, particles: { fill: "#ffffff" }, null: {}, camera: {} };
+for (const type of [...Object.keys(NEW), "image"]) $("add").append(el("button", { textContent: type[0].toUpperCase() + type.slice(1), onclick: () => (type === "image" ? pickImage() : addLayer(type, NEW[type])) }));
+function addLayer(type, extra) { const id = fresh(type); if (commit((d) => d.layers.push({ id, type, x: d.width / 2, y: d.height / 2, ...clone(extra) }))) { sel = id; loadImages(doc).then(() => (dirty = true)); refresh(); } }
+function pickImage() { const i = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,image/svg+xml", onchange: () => { const f = i.files[0]; if (!f) return; if (f.size > 8e6) return toast("Pick an image under 8 MB."); const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const s = Math.min(1, (doc.width * 0.6) / im.width, (doc.height * 0.6) / im.height); addLayer("image", { src: r.result, width: Math.round((im.width || 400) * s), height: Math.round((im.height || 400) * s) }); }; im.onerror = () => toast("That file could not be read as an image."); im.src = r.result; }; r.readAsDataURL(f); } }); i.click(); }
+
+function refresh() { $("name").textContent = `${doc.name || "Untitled"}, ${doc.width}×${doc.height}`; $("undo").disabled = !past.length; $("redo").disabled = !future.length; panel(); dirty = true; }
+
+// --- export
+async function exportMp4() {
+  if (exporting) return; if (playing) play(false);
+  if (typeof VideoEncoder === "undefined") return toast("This browser cannot encode video. Try a current Chrome, Edge or Safari.");
+  const film = clone(doc), W = film.width & ~1, H = film.height & ~1, fps = film.fps, total = Math.max(1, Math.round(film.duration * fps));
+  const cfg = { width: W, height: H, bitrate: Math.min(40e6, Math.max(2e6, W * H * fps * 0.12)), framerate: fps, avc: { format: "avc" }, bitrateMode: "variable" };
+  let codec; for (const c of ["avc1.640034", "avc1.640033", "avc1.64002a", "avc1.640028", "avc1.42e034"]) { try { if ((await VideoEncoder.isConfigSupported({ ...cfg, codec: c })).supported) { codec = c; break; } } catch { /* try the next one */ } }
+  if (!codec) return toast(`This browser cannot encode ${W}×${H} at ${fps} fps.`);
+  exporting = true; let stop = false, fail = null, avcC = null; const samples = [], began = performance.now();
+  $("dlgT").textContent = "Exporting MP4"; $("dlgM").textContent = ""; $("prog").value = 0; $("cancel").onclick = () => (stop = true); $("dlg").oncancel = (e) => { e.preventDefault(); stop = true; }; $("dlg").showModal();
+  const E = new VideoEncoder({ output: (c, m) => { if (m?.decoderConfig?.description) { const d = m.decoderConfig.description; avcC = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0)); } const b = new Uint8Array(c.byteLength); c.copyTo(b); samples.push({ data: b, key: c.type === "key", ts: c.timestamp }); }, error: (e) => (fail = e) });
+  try {
+    E.configure({ ...cfg, codec, latencyMode: "realtime" }); await loadImages(film); await document.fonts?.ready;
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { alpha: false });
+    for (let i = 0; i < total && !stop && !fail; i++) {
+      renderFrame(x, film, i / fps); const f = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) }); E.encode(f, { keyFrame: i % Math.round(fps * 2) === 0 }); f.close();
+      while (E.encodeQueueSize > 4 && !fail) await new Promise((r) => setTimeout(r, 2));
+      if (i % 5 === 0) { $("prog").value = i / total; $("dlgM").textContent = `Frame ${i + 1} of ${total}`; await new Promise((r) => setTimeout(r)); }
+    }
+    if (fail) throw fail; if (stop) return toast("Export cancelled");
+    await E.flush(); if (fail) throw fail;
+    // Frame order must match time order, because the file stores no reordering table.
+    if (samples.length !== total || !avcC) throw new Error(`The encoder returned ${samples.length} of ${total} frames.`);
+    if (samples.some((s, i) => i && s.ts <= samples[i - 1].ts)) throw new Error("The encoder reordered frames.");
+    const blob = new Blob([muxMp4({ width: W, height: H, fps, avcC, samples })], { type: "video/mp4" }); window.lastExport = blob;
+    save(blob, "mp4"); toast(`Exported ${total} frames in ${num((performance.now() - began) / 1000)}s`);
+  } catch (e) { toast("Export failed: " + (e.message || e)); } finally { if (E.state !== "closed") E.close(); exporting = false; $("dlg").close(); }
+}
+function save(blob, ext) { const a = el("a", { href: URL.createObjectURL(blob), download: (doc.name || "tweenbox").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + "." + ext }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+
+// --- keeping work: linked to a file by tweenbox.mjs, or saved in this browser
+const token = new URLSearchParams(location.hash.slice(1)).get("t"), DRAFT = "tweenbox-draft-";
+let rev = null, base = null, seq = -1, timer = null, sending = false, waiting = null, lastSent = null, linked = true, dead = false, badFile = false, draftSaved = true, draftKey = null, cameFrom = null;
+const api = (p, o = {}) => fetch(p, { ...o, headers: { "x-tweenbox": token, "content-type": "application/json" } });
+const unsaved = () => (token ? !!base && !same(base, doc) : !draftSaved);
+function status() { if (!token) return; $("link").hidden = false; $("link").textContent = !linked ? "○ File link lost" + (unsaved() ? ", not saved" : "") : unsaved() ? "○ Not saved yet" : "● Live with file"; }
+function push() {
+  clearTimeout(timer);
+  if (token) { status(); if (rev !== null && !dead) timer = setTimeout(send, 250); } else { draftSaved = false; timer = setTimeout(saveDraft, 400); }
+}
+// Each project worked on gets its own entry, so an example, another file or a second tab never replaces it. None is deleted without asking.
+function drafts() {
+  try { return Object.keys(localStorage).filter((k) => k.startsWith(DRAFT)).flatMap((key) => { try { const { at, doc: d } = JSON.parse(localStorage.getItem(key)); return d && !validate(d).length ? [{ key, at, doc: d }] : []; } catch { return []; } }).sort((a, b) => b.at - a.at); } catch { return []; }
+}
+function saveDraft() {
+  clearTimeout(timer);
+  try {
+    draftKey ||= DRAFT + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const text = JSON.stringify({ at: Date.now(), doc }), older = cameFrom && localStorage.getItem(cameFrom.key) === cameFrom.text;
+    try { localStorage.setItem(draftKey, text); if (older) localStorage.removeItem(cameFrom.key); }
+    catch (e) { // full: make room by dropping the older version of this same project
+      if (!older) throw e;
+      localStorage.removeItem(cameFrom.key);
+      try { localStorage.setItem(draftKey, text); } catch (e2) { localStorage.setItem(cameFrom.key, cameFrom.text); throw e2; }
+    }
+    cameFrom = null; draftSaved = true; if (fullShown) { fullShown = false; notice(); }
+  } catch { storageFull(); }
+}
+let fullShown = false;
+function storageFull() {
+  fullShown = true; const own = [draftKey, cameFrom?.key], oldest = drafts().filter((d) => !own.includes(d.key)).at(-1);
+  $("notice").hidden = false; $("notice").replaceChildren("Not saved: this browser has no room for the project. Use Save JSON to keep it.");
+  if (oldest) { const name = `"${oldest.doc.name || "Untitled"}" from ${new Date(oldest.at).toLocaleString()}`; $("notice").append(el("button", { textContent: "Delete an old project", onclick: () => { if (confirm(`Delete ${name} from this browser? This cannot be undone.`)) { localStorage.removeItem(oldest.key); saveDraft(); } } })); }
+}
+function openDraft(d) { cameFrom = { key: d.key, text: localStorage.getItem(d.key) }; draftKey = null; }
+// Swaps in another project, after the current one is safe.
+function replaceProject(d, { send = true, from = null } = {}) {
+  if (!token && !draftSaved) { saveDraft(); if (!draftSaved && !confirm("This browser could not store your current project. Replace it anyway?")) return refresh(); }
+  if (validate(d).length) return load(d);
+  draftKey = null; cameFrom = null; if (from) openDraft(from); clearTimeout(timer); draftSaved = true; notice();
+  return load(d, { send: send || !!token });
+}
+// What this page saved lately, to notice when an agent writes back a copy it read before that.
+let recent = [];
+function rememberSaved(from, to) {
+  const at = Date.now(); recent = recent.filter((e) => at - e.at < 600000);
+  for (const c of changes(from, to)) { const e = recent.find((x) => x.id === c.id && x.key === c.key); if (e) { e.olds.push(c.from); e.to = c.to; e.at = at; } else recent.push({ id: c.id, key: c.key, olds: [c.from], to: c.to, at }); }
+}
+function undoneBy(from, to) {
+  const hit = [], take = (id, key) => { const i = recent.findIndex((x) => x.id === id && x.key === key); return i < 0 ? null : recent.splice(i, 1)[0]; };
+  for (const c of changes(from, to)) {
+    const e = take(c.id, c.key); if (!e) continue;
+    // A layer added or deleted here a moment ago counts whatever was edited in it since.
+    if (c.key === null) { if (!e.to === !c.from) hit.push({ ...e, to: c.from }); }
+    else if (c.key === ORDER) { if (e.olds.some((o) => sameOrder(o, c.to))) hit.push({ ...e, to: c.from }); }
+    else if (same(e.to, c.from) && e.olds.some((o) => same(o, c.to))) hit.push(e);
+  }
+  return hit;
+}
+function notice(hit) {
+  $("notice").hidden = !hit; if (!hit) return $("notice").replaceChildren();
+  $("notice").replaceChildren("The new file version put back older values for " + hit.slice(0, 3).map((e) => [e.id, e.key].filter(Boolean).join(".")).join(", ") + (hit.length > 3 ? ` and ${hit.length - 3} more` : "") + ".",
+    el("button", { textContent: "Use my edit", onclick: () => { notice(); commit((d) => { for (const e of hit) { const l = d.layers.find((x) => x.id === e.id); if (e.key === ORDER) { const rank = d.layers.filter((x) => e.to.includes(x.id)).sort((a, b) => e.to.indexOf(a.id) - e.to.indexOf(b.id)); d.layers = d.layers.map((x) => (e.to.includes(x.id) ? rank.shift() : x)); } else if (e.key === null) { if (e.to && !l) d.layers.push(clone(e.to)); else if (!e.to && l) d.layers = d.layers.filter((x) => x !== l); } else { const o = e.id === null ? d : l; if (o) { if (e.to === undefined) delete o[e.key]; else o[e.key] = clone(e.to); } } } }); } }), el("button", { textContent: "Keep the file", onclick: () => notice() }));
+}
+async function send() {
+  if (sending || badFile || dead || !unsaved()) return status();
+  sending = true; const sent = doc; lastSent = sent; let wait = 250;
+  try {
+    const r = await api("project", { method: "PUT", body: JSON.stringify({ rev, doc: sent }) }), j = await r.json();
+    if (r.ok) { rememberSaved(base, sent); rev = j.rev; base = sent; lastSent = null; linked = true; seq = Math.max(seq, j.seq); if (errorKind === "save") showError(""); }
+    else lastSent = null; // answered, so it was not saved
+    if (r.ok) { /* done */ } else if (r.status === 409) incoming(j); else if (r.status === 403) lost(); else { wait = 2000; showError(j.error || "The file could not be saved.", "save"); }
+  } catch { linked = false; wait = 1500; }
+  sending = false; if (waiting) { const j = waiting; waiting = null; incoming(j); }
+  status(); if (unsaved() && !dead) { clearTimeout(timer); timer = setTimeout(send, wait); }
+}
+function lost() { dead = true; linked = false; status(); showError("This link is out of date. Use Save JSON first if you have unsaved changes, then open the address printed by tweenbox serve again."); }
+// A newer version of the file. Edits made here that are not in the file yet are combined with it.
+function incoming(j) {
+  if (j.seq < seq || !j.doc) return; seq = j.seq; if (j.rev === rev) return;
+  if (lastSent && base && same(j.doc, lastSent) && !same(base, lastSent)) { rememberSaved(base, lastSent); rev = j.rev; base = lastSent; lastSent = null; return; } // our own save, whose answer never arrived
+  const undone = base ? undoneBy(base, j.doc) : []; let next = j.doc, note = "", failed = false, renamed = {};
+  if (unsaved()) {
+    const m = merge3(base, doc, j.doc);
+    if (validate(m.doc).length) { failed = true; note = "The file changed and could not be combined with your edit. Undo brings yours back."; }
+    else { next = m.doc; renamed = m.renamed; sel = m.renamed[sel] ?? sel; if (m.conflicts.length) note = "Both of you changed " + m.conflicts.slice(0, 3).join(", ") + ". Yours was kept."; }
+  }
+  const was = doc; rev = j.rev; base = j.doc;
+  if (!same(next, was)) {
+    // Undo is for this person's own steps, so the other side's change is added to every step instead of becoming one.
+    if (failed || !past.length && !future.length) { if (failed) remember(was); } else { const add = (d) => carry(d, was, next, renamed); past = past.map(add); future = future.map(add); }
+    doc = clone(next); group = null; if (!layer()) sel = null; if (!layer()?.[keySel?.k]?.keys?.[keySel?.j]) keySel = null;
+    t = Math.min(t, lastTime()); if (playing) { from = t; started = performance.now(); }
+    loadImages(doc).then(() => (dirty = true)); fit(); refresh();
+  }
+  if (undone.length) notice(undone); if (note) toast(note); if (unsaved()) push();
+}
+async function listen() {
+  let missing = 0, seen = "";
+  while (!dead) {
+    try {
+      const r = await api("project?after=" + seen), j = await r.json();
+      if (r.status === 403) return lost();
+      if (!r.ok) throw new Error(j.error);
+      linked = true; missing = 0; seen = j.rev;
+      if (j.error) { badFile = true; seq = Math.max(seq, j.seq); showError("The file has a problem, so the last good version stays on screen.\n" + j.error, "file"); }
+      else { if (badFile) { badFile = false; if (errorKind === "file") showError(""); } if (sending) waiting = j; else incoming(j); if (unsaved() && !sending) push(); }
+      status();
+    } catch { linked = false; status(); await new Promise((s) => setTimeout(s, Math.min(5000, 500 * ++missing))); }
+  }
+}
+addEventListener("pagehide", () => { if (!token && !draftSaved) saveDraft(); });
+addEventListener("beforeunload", (e) => { if (!token && !draftSaved) saveDraft(); if (unsaved()) e.preventDefault(); });
+const mayReplace = () => !token || confirm("This replaces the project in the linked file. Undo brings it back while this page stays open. Continue?");
+
+const GUIDE = `You are editing a Tweenbox motion design project. It is one JSON file. Return or save the whole valid JSON.
+Top level: version 1, name, width, height, fps, duration (seconds), background "#rrggbb", layers (first is at the back).
+Every layer: id (unique), type, optional name, in, out (seconds), parent (id), matte (id of a layer used as mask), matteInvert, blend (${BLENDS.join(", ")}), motionBlur, hidden.
+Any number or color can be animated: {"keys":[{"t":0,"v":0,"ease":"out"},{"t":1,"v":100}],"loop":"cycle|pingpong","wiggle":{"freq":2,"amp":10}}. ease shapes the move to the next key: ${Object.keys(EASES).join(", ")} or [x1,y1,x2,y2].
+All layers: ${Object.keys(COMMON).join(", ")}. x and y are the layer centre in pixels, scale and opacity are 0-100, z above 0 is further away.
+${Object.entries(TYPES).filter(([, v]) => Object.keys(v).length).map(([k, v]) => `${k}: ${Object.keys(v).join(", ")}`).join("\n")}
+text also has text, font, weight, align and animate: [{"by":"char|word|line","mode":"in|out","order":"forward|reverse|center|random","start":0,"duration":0.8,"stagger":0.05,"ease":"out","from":{"y":80,"opacity":0,"blur":10,"scale":50,"rotation":10}}].
+path has d (SVG path). image has src (data URL only). camera moves the view: x, y, z, rotation. repeat on any layer: {"count":12,"x":0,"y":0,"rotation":30,"scale":100,"opacity":-5,"delay":0.05}.
+Limits: 1000 layers, repeat count 1-500, font weight 1-1000, under 15000 live particles (rate x life x repeat count) and 20000 letters per layer, and a total that the check command enforces.
+Someone may be editing the same file. Read it again right before you write, and change only what you need.
+Good motion: overlap moves, use out for entrances and in for exits, stagger letters 0.02-0.07s, and give the eye one main thing at a time.`;
+
+// --- wiring
+function fillMenu() {
+  const mine = token ? [] : drafts().slice(0, 20), group = (label, list) => el("optgroup", { label }, ...list);
+  $("demos").replaceChildren(el("option", { value: "", textContent: "Projects" }), group("Examples", DEMOS.map((d, i) => el("option", { value: i, textContent: d.name }))),
+    ...(mine.length ? [group("Your recent work", mine.map((d) => el("option", { value: d.key, textContent: `${d.doc.name || "Untitled"}, ${new Date(d.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}` })))] : []));
+}
+fillMenu(); $("demos").onpointerdown = $("demos").onfocus = fillMenu;
+$("demos").onchange = (e) => {
+  const v = e.target.value; e.target.value = ""; if (v === "" || !mayReplace()) return;
+  const d = drafts().find((x) => x.key === v), pick = d ? d.doc : DEMOS[+v]; if (!pick) return;
+  replaceProject(pick, { send: false, from: d }); if (!d) play(true);
+};
+$("undo").onclick = () => undo(past, future); $("redo").onclick = () => undo(future, past); $("open").onclick = () => $("file").click();
+const read = async (f) => { if (!f || !mayReplace()) return; try { if (replaceProject(JSON.parse(await f.text()))) toast("Opened " + f.name); } catch (e) { showError(`${f.name} is not valid JSON.\n${e.message}`); } };
+$("file").onchange = (e) => { read(e.target.files[0]); e.target.value = ""; }; document.ondragover = (e) => e.preventDefault(); document.ondrop = (e) => { e.preventDefault(); read(e.dataTransfer.files[0]); };
+$("save").onclick = () => save(new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" }), "json"); $("export").onclick = exportMp4;
+$("agent").onclick = async () => { try { await navigator.clipboard.writeText(`${GUIDE}\n\nCurrent project:\n${JSON.stringify(doc)}\n\nWhat I want: `); toast("Copied. Paste it to your agent and say what you want."); } catch { toast("The browser blocked the clipboard."); } };
+$("tabP").onclick = () => { tab = "P"; panel(); }; $("tabJ").onclick = () => { tab = "J"; panel(); }; $("play").onclick = () => play(!playing); $("home").onclick = () => seek(0);
+$("hint").textContent = "Space plays. Drag bars and diamonds. Delete removes.";
+document.onkeydown = (e) => {
+  if ($("dlg").open) return; const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName), mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === "z" && !inField) { e.preventDefault(); return e.shiftKey ? undo(future, past) : undo(past, future); }
+  if (inField) return; if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); return duplicate(); } if (mod) return;
+  if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); play(!playing); } else if (e.key === "Home") seek(0); else if (e.key === "End") seek(lastTime()); else if (e.key === "," || e.key === ".") { if (playing) play(false); seek(t + (e.key === "." ? 1 : -1) / doc.fps); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && sel) { e.preventDefault(); const k = keySel; if (k && layer().locked) return toast("This layer is locked."); if (k) { keySel = null; editLayer((l) => { const p = l[k.k], v = p.keys[k.j].v; p.keys.splice(k.j, 1); if (!p.keys.length) l[k.k] = withoutKeys(p, v); }); } else removeLayer(); }
+  else if (e.key.startsWith("Arrow") && layer()) { e.preventDefault(); if (layer().locked) return toast("This layer is locked."); const s = e.shiftKey ? 10 : 1, h = e.key === "ArrowLeft" ? -s : e.key === "ArrowRight" ? s : 0, v = e.key === "ArrowUp" ? -s : e.key === "ArrowDown" ? s : 0; editLayer((l) => { if (h) put(l, "x", num(still(l, "x") + h)); if (v) put(l, "y", num(still(l, "y") + v)); }, "nudge"); }
+};
+function frame() {
+  if (playing && !exporting) { t = from + (performance.now() - started) / 1000; if (t >= doc.duration) { t %= doc.duration; from = t; started = performance.now(); } dirty = true; }
+  if (dirty && !exporting) { dirty = false; try { renderFrame(vctx, doc, t, { scale: view.width / doc.width, motionBlur: !playing }); drawOver(); drawLines(); } catch (e) { showError("This frame could not be drawn: " + e.message); } $("time").textContent = `${t.toFixed(2)}s / ${num(doc.duration)}s  f${Math.floor(t * doc.fps + 1e-6)}`; }
+  requestAnimationFrame(frame);
+}
+new ResizeObserver(fit).observe($("stage")); new ResizeObserver(fit).observe($("tl"));
+let restored = false;
+const newest = token ? null : drafts()[0];
+if (newest) { doc = newest.doc; openDraft(newest); restored = true; loadImages(doc).then(() => (dirty = true)); toast("Your last project was restored."); }
+fit(); refresh(); frame(); if (token) listen(); else if (restored) seek(0); else if (matchMedia("(prefers-reduced-motion: reduce)").matches) seek(3); else play(true);
+window.tweenbox = { get doc() { return doc; }, load, seek, exportMp4, renderFrame, play };
+</script></body></html>

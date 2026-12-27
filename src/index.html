@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'self'">
+<title>Tweenbox</title><style>/*STYLE*/</style></head>
+<body>
+<header><b class="logo"><i></i>Tweenbox</b><select id="demos" aria-label="Open an example or recent work"></select><span id="name"></span><span class="sp"></span><span id="link" hidden></span>
+<button id="undo" title="Undo (Cmd/Ctrl+Z)">Undo</button><button id="redo" title="Redo (Shift+Cmd/Ctrl+Z)">Redo</button><button id="open">Open file</button><button id="save">Save JSON</button><button id="agent">Copy for agent</button><button id="export" class="hot">Export MP4</button></header>
+<main><aside id="left"><div class="head">Add</div><div id="add"></div><div class="tabs" role="tablist"><button id="tabP" role="tab">Properties</button><button id="tabJ" role="tab">JSON</button></div><div id="panel"></div></aside>
+<section id="stage"><canvas id="view"></canvas><canvas id="over" tabindex="0" aria-label="Canvas. Drag to move a layer, arrow keys nudge it."></canvas><div id="notice" role="status" hidden></div><div id="error" role="alert" hidden></div></section></main>
+<footer><div id="bar"><button id="play" class="round" aria-label="Play or pause (Space)">▶</button><button id="home" title="Go to start (Home)">Start</button><output id="time"></output><span class="sp"></span><span id="hint"></span></div><div id="tl"><canvas id="lines" tabindex="0" aria-label="Timeline. Drag layer bars and keyframes."></canvas></div></footer>
+<div id="toast" role="status"></div><dialog id="dlg"><h2 id="dlgT"></h2><progress id="prog" max="1" value="0"></progress><p id="dlgM"></p><button id="cancel">Cancel</button></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script type="module">/*SCRIPT*/</script></body></html>
