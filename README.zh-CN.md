@@ -10,6 +10,8 @@
 
 ## 和 agent 一起做
 
+先克隆这个仓库。这一步需要 Node 22 或更高版本。
+
 ```bash
 node tweenbox.mjs serve film.json
 ```

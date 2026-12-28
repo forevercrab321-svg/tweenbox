@@ -10,6 +10,8 @@ Download [`tweenbox.html`](tweenbox.html) and open it. There is nothing to insta
 
 ## Work on it with your agent
 
+Clone this repository first. This part needs Node 22 or later.
+
 ```bash
 node tweenbox.mjs serve film.json
 ```

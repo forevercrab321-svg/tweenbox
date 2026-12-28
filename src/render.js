@@ -1,4 +1,4 @@
-import { get, isLive, worldAt, cameraAt, ease, rng, hash } from "./engine.js";
+import { get, parseColor, isLive, worldAt, cameraAt, ease, rng, hash } from "./engine.js";
 
 const OPS = { normal: "source-over", add: "lighter" };
 const pool = [];
@@ -160,15 +160,17 @@ function drawText(ctx, l, t) {
     if (soft && FILTERS) ctx.filter = `blur(${soft}px)`;
     const plain = x === 0 && y === 0 && s === 1 && r === 0;
     if (!plain) { ctx.translate(g.x + x, g.y + y); ctx.rotate((r * Math.PI) / 180); ctx.scale(s, s); ctx.translate(-g.x, -g.y); }
+    // Safari's shadows ignore the canvas opacity, so a shadow's own color carries all of it and the letter is drawn solid.
+    const ink = (x, c) => { if (!x.shadowBlur) return c; const [r, g, b, a] = parseColor(c); x.shadowColor = `rgba(${r},${g},${b},${(a / 255) * base * o})`; return "#000"; };
     const letter = (x) => {
-      if (stroke && sw) { x.strokeStyle = stroke; x.lineWidth = sw; if (x.shadowBlur) x.shadowColor = stroke; x.strokeText(g.c, g.x, g.y); }
-      if (get(l, "fill", t) !== null || !stroke) { x.fillStyle = fill; if (x.shadowBlur) x.shadowColor = fill; x.fillText(g.c, g.x, g.y); }
+      if (stroke && sw) { x.strokeStyle = ink(x, stroke); x.lineWidth = sw; x.strokeText(g.c, g.x, g.y); }
+      if (get(l, "fill", t) !== null || !stroke) { x.fillStyle = ink(x, fill); x.fillText(g.c, g.x, g.y); }
     };
     if (!soft || FILTERS) letter(ctx);
     else if (typeof fill === "string") {
       // Only the shadow lands on the canvas: the letter itself is drawn far off its left edge.
       const far = ctx.canvas.width * 4, m0 = ctx.getTransform();
-      ctx.shadowBlur = soft * 2; ctx.shadowOffsetX = far; ctx.shadowOffsetY = 0;
+      ctx.globalAlpha = 1; ctx.shadowBlur = soft * 2; ctx.shadowOffsetX = far; ctx.shadowOffsetY = 0;
       ctx.setTransform(m0.a, m0.b, m0.c, m0.d, m0.e - far, m0.f); letter(ctx);
     } else {
       const keep = used, s0 = surface(ctx.canvas.width, ctx.canvas.height);
