@@ -215,18 +215,31 @@ function refresh() { $("name").textContent = `${doc.name || "Untitled"}, ${doc.w
 // --- export
 // Browsers slow timers down to one a second in a hidden tab. Messages keep the export at full speed there.
 const breathe = () => new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); done(); }; c.port2.postMessage(0); });
+async function canEncode(cfg) {
+  let E, bad = false, got = 0;
+  try {
+    if (!(await VideoEncoder.isConfigSupported(cfg)).supported) return false;
+    const c = document.createElement("canvas"); c.width = cfg.width; c.height = cfg.height; c.getContext("2d").fillRect(0, 0, 1, 1);
+    E = new VideoEncoder({ output: () => got++, error: () => (bad = true) }); E.configure(cfg);
+    const f = new VideoFrame(c, { timestamp: 0 }); E.encode(f, { keyFrame: true }); f.close(); await E.flush();
+    return !bad && got === 1;
+  } catch { return false; } finally { if (E && E.state !== "closed") E.close(); }
+}
 async function exportMp4() {
   if (exporting) return; if (playing) play(false);
   if (typeof VideoEncoder === "undefined") return toast("This browser cannot encode video. Try a current Chrome, Edge or Safari.");
+  exporting = true;
   const film = clone(doc), W = film.width & ~1, H = film.height & ~1, fps = film.fps, total = Math.max(1, Math.round(film.duration * fps));
   const cfg = { width: W, height: H, bitrate: Math.min(40e6, Math.max(2e6, W * H * fps * 0.12)), framerate: fps, avc: { format: "avc" }, bitrateMode: "variable" };
-  let codec; for (const c of ["avc1.640034", "avc1.640033", "avc1.64002a", "avc1.640028", "avc1.42e034"]) { try { if ((await VideoEncoder.isConfigSupported({ ...cfg, codec: c })).supported) { codec = c; break; } } catch { /* try the next one */ } }
-  if (!codec) return toast(`This browser cannot encode ${W}×${H} at ${fps} fps.`);
-  exporting = true; let stop = false, fail = null, avcC = null; const samples = [], began = performance.now();
+  // Browsers can claim support and still fail on the first frame (Firefox does with "realtime"), so encode one to find out.
+  // "realtime" comes first because it never reorders frames.
+  let codec = null; for (const latencyMode of ["realtime", "quality"]) { for (const c of ["avc1.640034", "avc1.640033", "avc1.64002a", "avc1.640028", "avc1.42e034"]) if (!codec && await canEncode({ ...cfg, latencyMode, codec: c })) codec = c; if (codec) { cfg.latencyMode = latencyMode; break; } }
+  if (!codec) { exporting = false; return toast(`This browser cannot encode ${W}×${H} at ${fps} fps.`); }
+  let stop = false, fail = null, avcC = null; const samples = [], began = performance.now();
   $("dlgT").textContent = "Exporting MP4"; $("dlgM").textContent = ""; $("prog").value = 0; $("cancel").onclick = () => (stop = true); $("dlg").oncancel = (e) => { e.preventDefault(); stop = true; }; $("dlg").showModal();
   const E = new VideoEncoder({ output: (c, m) => { if (m?.decoderConfig?.description) { const d = m.decoderConfig.description; avcC = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0)); } const b = new Uint8Array(c.byteLength); c.copyTo(b); samples.push({ data: b, key: c.type === "key", ts: c.timestamp }); }, error: (e) => (fail = e) });
   try {
-    E.configure({ ...cfg, codec, latencyMode: "realtime" }); await loadImages(film); await document.fonts?.ready;
+    E.configure({ ...cfg, codec }); await loadImages(film); await document.fonts?.ready;
     const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { alpha: false });
     for (let i = 0; i < total && !stop && !fail; i++) {
       renderFrame(x, film, i / fps); const f = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) }); E.encode(f, { keyFrame: i % Math.round(fps * 2) === 0 }); f.close();
