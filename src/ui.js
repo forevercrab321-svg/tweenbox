@@ -213,6 +213,8 @@ function pickImage() { const i = el("input", { type: "file", accept: "image/png,
 function refresh() { $("name").textContent = `${doc.name || "Untitled"}, ${doc.width}×${doc.height}`; $("undo").disabled = !past.length; $("redo").disabled = !future.length; panel(); dirty = true; }
 
 // --- export
+// Browsers slow timers down to one a second in a hidden tab. Messages keep the export at full speed there.
+const breathe = () => new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); done(); }; c.port2.postMessage(0); });
 async function exportMp4() {
   if (exporting) return; if (playing) play(false);
   if (typeof VideoEncoder === "undefined") return toast("This browser cannot encode video. Try a current Chrome, Edge or Safari.");
@@ -228,8 +230,8 @@ async function exportMp4() {
     const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { alpha: false });
     for (let i = 0; i < total && !stop && !fail; i++) {
       renderFrame(x, film, i / fps); const f = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) }); E.encode(f, { keyFrame: i % Math.round(fps * 2) === 0 }); f.close();
-      while (E.encodeQueueSize > 4 && !fail) await new Promise((r) => setTimeout(r, 2));
-      if (i % 5 === 0) { $("prog").value = i / total; $("dlgM").textContent = `Frame ${i + 1} of ${total}`; await new Promise((r) => setTimeout(r)); }
+      while (E.encodeQueueSize > 4 && !fail) await breathe();
+      if (i % 5 === 0) { $("prog").value = i / total; $("dlgM").textContent = `Frame ${i + 1} of ${total}`; await breathe(); }
     }
     if (fail) throw fail; if (stop) return toast("Export cancelled");
     await E.flush(); if (fail) throw fail;

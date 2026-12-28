@@ -34,7 +34,7 @@ Claude Code、Codex 或 Cursor 改了 `film.json`，页面会当场更新。你�
 
 ## 目前做不到
 
-没有音频，不能放视频素材，不能导入 After Effects 工程。导出需要浏览器支持用 WebCodecs 编码 H.264，目前只在 Chromium 内核里测过。文字用你电脑上的字体，换一台电脑可能画得不一样。
+没有音频，不能放视频素材，不能导入 After Effects 工程。导出需要浏览器支持用 WebCodecs 编码 H.264，目前在 Chrome 和 WebKit（Safari 用的引擎）里测过。Safari 的画布没有滤镜，模糊和发光换了一种画法，和 Chrome 很接近但不完全一样，导出也慢一些。还没在 Firefox 里测过。文字用你电脑上的字体，换一台电脑可能画得不一样。
 
 ## 开发
 

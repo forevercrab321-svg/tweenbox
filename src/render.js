@@ -12,6 +12,25 @@ function surface(w, h) {
   x.clearRect(0, 0, w, h);
   return x;
 }
+// Safari has no canvas filters. There, layers are blurred with plain draws and letters with canvas shadows.
+const FILTERS = typeof CanvasRenderingContext2D !== "undefined" && "filter" in CanvasRenderingContext2D.prototype;
+function drawBlurred(ctx, src, r) {
+  if (FILTERS) { ctx.filter = r >= 0.2 ? `blur(${r}px)` : "none"; ctx.drawImage(src, 0, 0); ctx.filter = "none"; return; }
+  if (r < 0.2) { ctx.drawImage(src, 0, 0); return; }
+  // Shrink until the radius is at most 2 pixels, blur across and then down, and stretch the result back.
+  const keep = used, W = src.width, H = src.height, pad = Math.ceil(r * 3);
+  let f = 1; while (r / f > 2) f *= 2;
+  const w = Math.ceil((W + pad * 2) / f), h = Math.ceil((H + pad * 2) / f);
+  let a = surface(w * f, h * f); a.drawImage(src, pad, pad);
+  for (let k = f; k > 1; k /= 2) { const b = surface((w * k) / 2, (h * k) / 2); b.drawImage(a.canvas, 0, 0, b.canvas.width, b.canvas.height); a = b; }
+  // Shrinking and stretching blur a little by themselves, so take that off the radius.
+  const q = Math.sqrt(Math.max(0.09, (r / f) ** 2 - (f > 1 ? 0.25 : 0))), n = Math.ceil(q * 3), weight = [];
+  for (let i = -n; i <= n; i++) weight.push(Math.exp((-i * i) / (2 * q * q)));
+  const sum = weight.reduce((x, y) => x + y);
+  for (const [dx, dy] of [[1, 0], [0, 1]]) { const b = surface(w, h); b.globalCompositeOperation = "lighter"; weight.forEach((v, i) => { b.globalAlpha = v / sum; b.drawImage(a.canvas, dx * (i - n), dy * (i - n)); }); a = b; }
+  ctx.drawImage(a.canvas, 0, 0, w, h, -pad, -pad, w * f, h * f);
+  used = keep;
+}
 const images = new Map();
 export function loadImages(doc) {
   return Promise.all(doc.layers.filter((l) => l.type === "image" && l.src && !images.has(l.src)).map((l) => {
@@ -137,11 +156,25 @@ function drawText(ctx, l, t) {
     ctx.save();
     ctx.globalAlpha = base * o;
     // Canvas filters work in device pixels, so scale the blur with the current matrix.
-    if (b > 0.2) { const q = ctx.getTransform(); ctx.filter = `blur(${b * Math.hypot(q.a, q.b)}px)`; }
+    const q = b > 0.2 && ctx.getTransform(), soft = q ? b * Math.hypot(q.a, q.b) : 0;
+    if (soft && FILTERS) ctx.filter = `blur(${soft}px)`;
     const plain = x === 0 && y === 0 && s === 1 && r === 0;
     if (!plain) { ctx.translate(g.x + x, g.y + y); ctx.rotate((r * Math.PI) / 180); ctx.scale(s, s); ctx.translate(-g.x, -g.y); }
-    if (stroke && sw) { ctx.strokeStyle = stroke; ctx.lineWidth = sw; ctx.strokeText(g.c, g.x, g.y); }
-    if (get(l, "fill", t) !== null || !stroke) { ctx.fillStyle = fill; ctx.fillText(g.c, g.x, g.y); }
+    const letter = (x) => {
+      if (stroke && sw) { x.strokeStyle = stroke; x.lineWidth = sw; if (x.shadowBlur) x.shadowColor = stroke; x.strokeText(g.c, g.x, g.y); }
+      if (get(l, "fill", t) !== null || !stroke) { x.fillStyle = fill; if (x.shadowBlur) x.shadowColor = fill; x.fillText(g.c, g.x, g.y); }
+    };
+    if (!soft || FILTERS) letter(ctx);
+    else if (typeof fill === "string") {
+      // Only the shadow lands on the canvas: the letter itself is drawn far off its left edge.
+      const far = ctx.canvas.width * 4, m0 = ctx.getTransform();
+      ctx.shadowBlur = soft * 2; ctx.shadowOffsetX = far; ctx.shadowOffsetY = 0;
+      ctx.setTransform(m0.a, m0.b, m0.c, m0.d, m0.e - far, m0.f); letter(ctx);
+    } else {
+      const keep = used, s0 = surface(ctx.canvas.width, ctx.canvas.height);
+      s0.font = ctx.font; s0.textAlign = ctx.textAlign; s0.textBaseline = ctx.textBaseline; s0.lineJoin = ctx.lineJoin; s0.setTransform(ctx.getTransform()); letter(s0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); drawBlurred(ctx, s0.canvas, soft); used = keep;
+    }
     ctx.restore();
   }
 }
@@ -227,10 +260,9 @@ export function renderFrame(ctx, doc, t, { scale = 1, motionBlur = true, transpa
     if (!mb) draw(s, t);
     if (matte) { const m = surface(W, H); if (isLive(matte, t, doc)) drawLayer(m, doc, matte, t, scale); s.globalCompositeOperation = l.matteInvert ? "destination-out" : "destination-in"; s.drawImage(m.canvas, 0, 0); s.globalCompositeOperation = "source-over"; }
     ctx.globalCompositeOperation = op;
-    if (blur >= 0.2) ctx.filter = `blur(${blur}px)`;
-    ctx.drawImage(s.canvas, 0, 0);
-    if (glow >= 0.2) { ctx.globalCompositeOperation = "lighter"; for (const [k, a] of [[0.35, 0.7], [1, 0.6], [2.2, 0.45]]) { ctx.filter = `blur(${blur + glow * k}px)`; ctx.globalAlpha = a; ctx.drawImage(s.canvas, 0, 0); } }
-    ctx.filter = "none"; ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    drawBlurred(ctx, s.canvas, blur);
+    if (glow >= 0.2) { ctx.globalCompositeOperation = "lighter"; for (const [k, a] of [[0.35, 0.7], [1, 0.6], [2.2, 0.45]]) { ctx.globalAlpha = a; drawBlurred(ctx, s.canvas, blur + glow * k); } }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
     used = keep;
   }
 }

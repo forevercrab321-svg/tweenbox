@@ -49,7 +49,7 @@ The full format is in [AGENTS.md](AGENTS.md).
 
 ## Limits
 
-No audio, no video footage layers, and no import of After Effects projects. Export needs a browser that can encode H.264 with WebCodecs; it has been tested in Chromium only. Text uses the fonts on your computer, so another computer can draw it differently.
+No audio, no video footage layers, and no import of After Effects projects. Export needs a browser that can encode H.264 with WebCodecs; it has been tested in Chrome and in WebKit, the engine Safari uses. Safari has no canvas filters, so blur and glow are drawn another way there: they look close to Chrome, but not identical, and export is slower. Not tested in Firefox yet. Text uses the fonts on your computer, so another computer can draw it differently.
 
 ## Develop
 
