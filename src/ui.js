@@ -441,7 +441,7 @@ document.onkeydown = (e) => {
 function frame() {
   if (playing && !exporting) { t = from + (performance.now() - started) / 1000; if (t >= doc.duration) { t %= doc.duration; from = t; started = performance.now(); } dirty = true; }
   syncSound();
-  if (dirty && !exporting) { dirty = false; try { renderFrame(vctx, doc, t, { scale: view.width / doc.width, motionBlur: !playing }); drawOver(); drawLines(); if (errorKind === "draw") showError(""); } catch (e) { showError("This frame could not be drawn: " + e.message, "draw"); if (e.reload) loadImages(doc).then(() => (dirty = true)); } $("time").textContent = `${t.toFixed(2)}s / ${num(doc.duration)}s  f${Math.floor(t * doc.fps + 1e-6)}`; }
+  if (dirty && !exporting) { dirty = false; try { renderFrame(vctx, doc, t, { scale: view.width / doc.width, motionBlur: !playing }); drawOver(); drawLines(); if (errorKind === "draw") showError(""); } catch (e) { showError("This frame could not be drawn: " + e.message, "draw"); if (e.reload) loadImages(doc).then(() => (dirty = true)); else if (e.reload === false && playing) play(false); } $("time").textContent = `${t.toFixed(2)}s / ${num(doc.duration)}s  f${Math.floor(t * doc.fps + 1e-6)}`; }
   requestAnimationFrame(frame);
 }
 new ResizeObserver(fit).observe($("stage")); new ResizeObserver(fit).observe($("tl"));

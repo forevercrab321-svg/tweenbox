@@ -29,9 +29,9 @@ void main(){ vec2 u = gl_FragCoord.xy / R; vec3 c = (texture(tex0, u).rgb + text
   c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); c = pow(clamp(c, 0., 1.), vec3(1. / 2.2)); o = vec4(c + (n(gl_FragCoord.xy) - .5) / 255., 1.); }`;
 let glx = null;
 const glProgs = new Map(), glTex = new Map(), glLoading = new Map();
-let resets = 0; // resets in a row: after three, the layer is not tried again by itself
+let resets = []; // when the card was reset: after three times in ten seconds, the layer is not tried again by itself
 function lightGL() {
-  if (glx?.gl.isContextLost()) { glx = null; glProgs.clear(); glTex.clear(); const e = new Error("The graphics card was reset. Try again."); e.reload = ++resets <= 3; throw e; }
+  if (glx?.gl.isContextLost()) { glx = null; glProgs.clear(); glTex.clear(); const e = new Error("The graphics card was reset. Try again."); const now = performance.now(); resets = [...resets.filter((x) => now - x < 10000), now]; e.reload = resets.length <= 3; throw e; }
   if (glx) return glx;
   const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2", { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) throw new Error("Light layers need WebGL 2 with float colour.");
@@ -142,6 +142,6 @@ export function drawLight(layer, time, W, H, { params, bloom, exposure }) {
   mips.forEach((m, i) => run(glProgram(FULL_VERT, head + DOWN), m, { t: [i ? mips[i - 1].t : A.t], p: eight(1) }));
   for (let i = mips.length - 1; i > 0; i--) run(glProgram(FULL_VERT, head + UP), mips[i - 1], { t: [mips[i].t], p: eight(0.92), add: true });
   run(glProgram(FULL_VERT, head + FINISH), null, { t: [A.t, mips[0].t], p: eight(exposure, bloom / 700) });
-  lightGL(); resets = 0; // throws if the graphics card was reset while drawing
+  lightGL(); // throws if the graphics card was reset while drawing
   return canvas;
 }
