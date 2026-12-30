@@ -244,7 +244,7 @@ function validate(doc) {
       else l.passes.forEach((p, i) => { if (!p || typeof p.code !== "string") bad(`${at}.passes[${i}].code`, "Must be GLSL code."); if (p?.count !== undefined && !(Number.isInteger(p.count) && p.count >= 1 && p.count <= 500000)) bad(`${at}.passes[${i}].count`, "Must be a whole number from 1 to 500000."); });
       (Array.isArray(l.textures) ? l.textures : []).forEach((x, i) => { if (i > 3) bad(at + ".textures", "At most 4 textures."); const q = `${at}.textures[${i}]`;
         if (!x || typeof x !== "object" || !(typeof x.text === "string" || Array.isArray(x.data) || (typeof x.src === "string" && /^data:image\/(png|jpeg|webp)[;,]/.test(x.src)))) return bad(q, "Must have text, data (numbers) or src (an image data URL).");
-        if (typeof x.text === "string" && (!x.text.trim() || x.text.length > 60)) bad(q + ".text", "Must be 1 to 60 letters.");
+        if (x.text !== undefined && (typeof x.text !== "string" || !x.text.trim() || x.text.length > 60)) bad(q + ".text", "Must be 1 to 60 letters.");
         if (Array.isArray(x.data) && (!x.data.length || x.data.length > 65536 || !x.data.every(num))) bad(q + ".data", "Must be 1 to 65536 numbers.");
         for (const [k, a, b] of [["count", 1, 1000000], ["weight", 1, 1000], ["edge", 0, 1], ["leading", 0.1, 5]]) if (x[k] !== undefined && (!num(x[k]) || x[k] < a || x[k] > b || (k === "count" && !Number.isInteger(x[k])))) bad(`${q}.${k}`, `Must be a ${k === "count" ? "whole " : ""}number from ${a} to ${b}.`);
         if (x.font !== undefined && typeof x.font !== "string") bad(q + ".font", "Must be text."); if (x.field !== undefined && typeof x.field !== "boolean") bad(q + ".field", "Must be true or false."); });
@@ -454,9 +454,10 @@ const FINISH = `out vec4 o; float n(vec2 p){ return fract(52.9829189 * fract(dot
 void main(){ vec2 u = gl_FragCoord.xy / R; vec3 c = (texture(tex0, u).rgb + texture(tex1, u).rgb * P[1]) * P[0];
   c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); c = pow(clamp(c, 0., 1.), vec3(1. / 2.2)); o = vec4(c + (n(gl_FragCoord.xy) - .5) / 255., 1.); }`;
 let glx = null;
-const glProgs = new Map(), glTex = new Map();
+const glProgs = new Map(), glTex = new Map(), glLoading = new Map();
+let resets = 0; // resets in a row: after three, the layer is not tried again by itself
 function lightGL() {
-  if (glx?.gl.isContextLost()) { glx = null; glProgs.clear(); glTex.clear(); const e = new Error("The graphics card was reset. Try again."); e.reload = true; throw e; }
+  if (glx?.gl.isContextLost()) { glx = null; glProgs.clear(); glTex.clear(); const e = new Error("The graphics card was reset. Try again."); e.reload = ++resets <= 3; throw e; }
   if (glx) return glx;
   const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2", { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) throw new Error("Light layers need WebGL 2 with float colour.");
@@ -521,10 +522,14 @@ function keepLight(layers) {
 }
 // Never rejects: a texture that cannot be made is remembered as its error, and drawing the layer reports it.
 function loadLight(layer) {
-  return Promise.all((layer.textures || []).map((x) => makeTexture(x).catch((e) => { if (!e.reload) glTex.set(texKey(x), new Error("Light layer texture: " + (e.message || e))); })));
+  return Promise.all((layer.textures || []).map((x) => {
+    const key = texKey(x); if (glTex.has(key)) return; if (glLoading.has(key)) return glLoading.get(key);
+    const job = makeTexture(x).catch((e) => { if (e.reload) return makeTexture(x); throw e; }).catch((e) => { glTex.set(key, new Error("Light layer texture: " + (e.message || e))); }).finally(() => glLoading.delete(key));
+    glLoading.set(key, job); return job;
+  }));
 }
 async function makeTexture(x) {
-  const key = texKey(x); if (glTex.has(key)) return;
+  const key = texKey(x);
   if (x.text !== undefined) return void glTex.set(key, x.field ? textField(x) : textPoints(x));
   if (x.data) { const n = Math.ceil(x.data.length / 4), d = new Float32Array(n * 4); d.set(x.data); return void glTex.set(key, glTexture(n, 1, d, true)); }
   const im = new Image(); im.src = x.src; await im.decode(); const { gl } = lightGL(), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -542,7 +547,7 @@ function drawLight(layer, time, W, H, { params, bloom, exposure }) {
     bufs = [make(W, H), make(W, H)]; for (let i = 1; i <= 7; i++) bufs.push(make(Math.max(1, W >> i), Math.max(1, H >> i)));
   }
   X.sizes.set(size, bufs);
-  const [A, Z, ...mips] = bufs, tex = (layer.textures || []).map((x) => { const t = glTex.get(texKey(x)); if (t instanceof Error) throw t; return t; });
+  const [A, Z, ...mips] = bufs, tex = (layer.textures || []).map((x) => { const t = glTex.get(texKey(x)); if (t instanceof Error) throw t; if (!t && !glLoading.has(texKey(x))) { const e = new Error("A light layer texture is loading."); e.reload = true; throw e; } return t; });
   const run = (pr, to, { t = [], p = params, prev, add, count, trail = 0 }) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H); gl.useProgram(pr.p);
     gl.uniform2f(pr.at.R, to ? to.w : W, to ? to.h : H); gl.uniform1f(pr.at.T, time); gl.uniform1fv(pr.at.P, p); gl.uniform1f(pr.at.trail, trail);
@@ -563,7 +568,7 @@ function drawLight(layer, time, W, H, { params, bloom, exposure }) {
   mips.forEach((m, i) => run(glProgram(FULL_VERT, head + DOWN), m, { t: [i ? mips[i - 1].t : A.t], p: eight(1) }));
   for (let i = mips.length - 1; i > 0; i--) run(glProgram(FULL_VERT, head + UP), mips[i - 1], { t: [mips[i].t], p: eight(0.92), add: true });
   run(glProgram(FULL_VERT, head + FINISH), null, { t: [A.t, mips[0].t], p: eight(exposure, bloom / 700) });
-  lightGL(); // throws if the graphics card was reset while drawing
+  lightGL(); resets = 0; // throws if the graphics card was reset while drawing
   return canvas;
 }
 
@@ -600,8 +605,9 @@ function drawBlurred(ctx, src, r) {
   used = keep;
 }
 const images = new Map();
-function loadImages(doc) {
-  const lights = doc.layers.filter((l) => l.type === "light"); keepLight(lights);
+let pinned = []; // the light layers of a film being exported, whose textures must stay
+function loadImages(doc, pin) {
+  const lights = doc.layers.filter((l) => l.type === "light"); if (pin !== undefined) pinned = pin ? lights : []; keepLight([...lights, ...pinned]);
   return Promise.all([...lights.map(loadLight), ...doc.layers.filter((l) => l.type === "image" && l.src && !images.has(l.src)).map((l) => {
     const im = new Image(); im.src = l.src;
     return im.decode().then(() => images.set(l.src, im), () => {});
@@ -772,7 +778,7 @@ function drawContent(ctx, l, t) {
   if (l.type === "image") { const im = images.get(l.src), w = get(l, "width", t), h = get(l, "height", t); if (im) ctx.drawImage(im, -w / 2, -h / 2, w, h); return; }
   if (l.type === "light") {
     const w = get(l, "width", t), h = get(l, "height", t); // always drawn at full size, so the preview matches the export
-    ctx.drawImage(drawLight(l, t - (l.in ?? 0), Math.max(2, Math.round(w)), Math.max(2, Math.round(h)), { params: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => get(l, "p" + i, t)), bloom: get(l, "bloom", t), exposure: get(l, "exposure", t) }), -w / 2, -h / 2, w, h); return;
+    ctx.drawImage(drawLight(l, t - (l.in ?? 0), Math.max(2, Math.min(7680, Math.round(w))), Math.max(2, Math.min(7680, Math.round(h))), { params: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => get(l, "p" + i, t)), bloom: get(l, "bloom", t), exposure: get(l, "exposure", t) }), -w / 2, -h / 2, w, h); return;
   }
   if (l.type === "null" || l.type === "camera") return;
   const { path, len, box } = shape(l, t);
@@ -1153,7 +1159,7 @@ async function exportMp4() {
   try {
     if (film.audio) { $("dlgM").textContent = "Reading the sound"; await breathe(); }
     const audio = await encodeSound(film);
-    E.configure({ ...cfg, codec }); await loadImages(film); await document.fonts?.ready;
+    E.configure({ ...cfg, codec }); await loadImages(film, true); await document.fonts?.ready;
     const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { alpha: false });
     for (let i = 0; i < total && !stop && !fail; i++) {
       renderFrame(x, film, i / fps); const f = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) }); E.encode(f, { keyFrame: i % Math.round(fps * 2) === 0 }); f.close();
@@ -1167,7 +1173,7 @@ async function exportMp4() {
     if (samples.some((s, i) => i && s.ts <= samples[i - 1].ts)) throw new Error("The encoder reordered frames.");
     const blob = new Blob([muxMp4({ width: W, height: H, fps, avcC, samples, audio })], { type: "video/mp4" }); window.lastExport = blob;
     save(blob, "mp4"); toast(`Exported ${total} frames in ${num((performance.now() - began) / 1000)}s`);
-  } catch (e) { toast("Export failed: " + (e.message || e)); } finally { if (E.state !== "closed") E.close(); exporting = false; $("dlg").close(); }
+  } catch (e) { toast("Export failed: " + (e.message || e)); } finally { if (E.state !== "closed") E.close(); exporting = false; $("dlg").close(); loadImages(doc, false).then(() => (dirty = true)); }
 }
 function save(blob, ext) { const a = el("a", { href: URL.createObjectURL(blob), download: (doc.name || "tweenbox").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + "." + ext }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 
@@ -1233,7 +1239,7 @@ function undoneBy(from, to) {
 function notice(hit) {
   $("notice").hidden = !hit; if (!hit) return $("notice").replaceChildren();
   $("notice").replaceChildren("The new file version put back older values for " + hit.slice(0, 3).map((e) => [e.id, e.key].filter(Boolean).join(".")).join(", ") + (hit.length > 3 ? ` and ${hit.length - 3} more` : "") + ".",
-    el("button", { textContent: "Use my edit", onclick: () => { notice(); commit((d) => { for (const e of hit) { const l = d.layers.find((x) => x.id === e.id); if (e.key === ORDER) { const rank = d.layers.filter((x) => e.to.includes(x.id)).sort((a, b) => e.to.indexOf(a.id) - e.to.indexOf(b.id)); d.layers = d.layers.map((x) => (e.to.includes(x.id) ? rank.shift() : x)); } else if (e.key === null) { if (e.to && !l) d.layers.push(clone(e.to)); else if (!e.to && l) d.layers = d.layers.filter((x) => x !== l); } else { const o = e.id === null ? d : l; if (o) { if (e.to === undefined) delete o[e.key]; else o[e.key] = clone(e.to); } } } }); } }), el("button", { textContent: "Keep the file", onclick: () => notice() }));
+    el("button", { textContent: "Use my edit", onclick: () => { notice(); commit((d) => { for (const e of hit) { const l = d.layers.find((x) => x.id === e.id); if (e.key === ORDER) { const rank = d.layers.filter((x) => e.to.includes(x.id)).sort((a, b) => e.to.indexOf(a.id) - e.to.indexOf(b.id)); d.layers = d.layers.map((x) => (e.to.includes(x.id) ? rank.shift() : x)); } else if (e.key === null) { if (e.to && !l) d.layers.push(clone(e.to)); else if (!e.to && l) d.layers = d.layers.filter((x) => x !== l); } else { const o = e.id === null ? d : l; if (o) { if (e.to === undefined) delete o[e.key]; else o[e.key] = clone(e.to); } } } }); loadImages(doc).then(() => (dirty = true)); } }), el("button", { textContent: "Keep the file", onclick: () => notice() }));
 }
 async function send() {
   if (sending || badFile || dead || !unsaved()) return status();

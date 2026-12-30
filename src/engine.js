@@ -217,7 +217,7 @@ export function validate(doc) {
       else l.passes.forEach((p, i) => { if (!p || typeof p.code !== "string") bad(`${at}.passes[${i}].code`, "Must be GLSL code."); if (p?.count !== undefined && !(Number.isInteger(p.count) && p.count >= 1 && p.count <= 500000)) bad(`${at}.passes[${i}].count`, "Must be a whole number from 1 to 500000."); });
       (Array.isArray(l.textures) ? l.textures : []).forEach((x, i) => { if (i > 3) bad(at + ".textures", "At most 4 textures."); const q = `${at}.textures[${i}]`;
         if (!x || typeof x !== "object" || !(typeof x.text === "string" || Array.isArray(x.data) || (typeof x.src === "string" && /^data:image\/(png|jpeg|webp)[;,]/.test(x.src)))) return bad(q, "Must have text, data (numbers) or src (an image data URL).");
-        if (typeof x.text === "string" && (!x.text.trim() || x.text.length > 60)) bad(q + ".text", "Must be 1 to 60 letters.");
+        if (x.text !== undefined && (typeof x.text !== "string" || !x.text.trim() || x.text.length > 60)) bad(q + ".text", "Must be 1 to 60 letters.");
         if (Array.isArray(x.data) && (!x.data.length || x.data.length > 65536 || !x.data.every(num))) bad(q + ".data", "Must be 1 to 65536 numbers.");
         for (const [k, a, b] of [["count", 1, 1000000], ["weight", 1, 1000], ["edge", 0, 1], ["leading", 0.1, 5]]) if (x[k] !== undefined && (!num(x[k]) || x[k] < a || x[k] > b || (k === "count" && !Number.isInteger(x[k])))) bad(`${q}.${k}`, `Must be a ${k === "count" ? "whole " : ""}number from ${a} to ${b}.`);
         if (x.font !== undefined && typeof x.font !== "string") bad(q + ".font", "Must be text."); if (x.field !== undefined && typeof x.field !== "boolean") bad(q + ".field", "Must be true or false."); });

@@ -266,7 +266,7 @@ async function exportMp4() {
   try {
     if (film.audio) { $("dlgM").textContent = "Reading the sound"; await breathe(); }
     const audio = await encodeSound(film);
-    E.configure({ ...cfg, codec }); await loadImages(film); await document.fonts?.ready;
+    E.configure({ ...cfg, codec }); await loadImages(film, true); await document.fonts?.ready;
     const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { alpha: false });
     for (let i = 0; i < total && !stop && !fail; i++) {
       renderFrame(x, film, i / fps); const f = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) }); E.encode(f, { keyFrame: i % Math.round(fps * 2) === 0 }); f.close();
@@ -280,7 +280,7 @@ async function exportMp4() {
     if (samples.some((s, i) => i && s.ts <= samples[i - 1].ts)) throw new Error("The encoder reordered frames.");
     const blob = new Blob([muxMp4({ width: W, height: H, fps, avcC, samples, audio })], { type: "video/mp4" }); window.lastExport = blob;
     save(blob, "mp4"); toast(`Exported ${total} frames in ${num((performance.now() - began) / 1000)}s`);
-  } catch (e) { toast("Export failed: " + (e.message || e)); } finally { if (E.state !== "closed") E.close(); exporting = false; $("dlg").close(); }
+  } catch (e) { toast("Export failed: " + (e.message || e)); } finally { if (E.state !== "closed") E.close(); exporting = false; $("dlg").close(); loadImages(doc, false).then(() => (dirty = true)); }
 }
 function save(blob, ext) { const a = el("a", { href: URL.createObjectURL(blob), download: (doc.name || "tweenbox").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + "." + ext }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 
@@ -346,7 +346,7 @@ function undoneBy(from, to) {
 function notice(hit) {
   $("notice").hidden = !hit; if (!hit) return $("notice").replaceChildren();
   $("notice").replaceChildren("The new file version put back older values for " + hit.slice(0, 3).map((e) => [e.id, e.key].filter(Boolean).join(".")).join(", ") + (hit.length > 3 ? ` and ${hit.length - 3} more` : "") + ".",
-    el("button", { textContent: "Use my edit", onclick: () => { notice(); commit((d) => { for (const e of hit) { const l = d.layers.find((x) => x.id === e.id); if (e.key === ORDER) { const rank = d.layers.filter((x) => e.to.includes(x.id)).sort((a, b) => e.to.indexOf(a.id) - e.to.indexOf(b.id)); d.layers = d.layers.map((x) => (e.to.includes(x.id) ? rank.shift() : x)); } else if (e.key === null) { if (e.to && !l) d.layers.push(clone(e.to)); else if (!e.to && l) d.layers = d.layers.filter((x) => x !== l); } else { const o = e.id === null ? d : l; if (o) { if (e.to === undefined) delete o[e.key]; else o[e.key] = clone(e.to); } } } }); } }), el("button", { textContent: "Keep the file", onclick: () => notice() }));
+    el("button", { textContent: "Use my edit", onclick: () => { notice(); commit((d) => { for (const e of hit) { const l = d.layers.find((x) => x.id === e.id); if (e.key === ORDER) { const rank = d.layers.filter((x) => e.to.includes(x.id)).sort((a, b) => e.to.indexOf(a.id) - e.to.indexOf(b.id)); d.layers = d.layers.map((x) => (e.to.includes(x.id) ? rank.shift() : x)); } else if (e.key === null) { if (e.to && !l) d.layers.push(clone(e.to)); else if (!e.to && l) d.layers = d.layers.filter((x) => x !== l); } else { const o = e.id === null ? d : l; if (o) { if (e.to === undefined) delete o[e.key]; else o[e.key] = clone(e.to); } } } }); loadImages(doc).then(() => (dirty = true)); } }), el("button", { textContent: "Keep the file", onclick: () => notice() }));
 }
 async function send() {
   if (sending || badFile || dead || !unsaved()) return status();

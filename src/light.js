@@ -28,9 +28,10 @@ const FINISH = `out vec4 o; float n(vec2 p){ return fract(52.9829189 * fract(dot
 void main(){ vec2 u = gl_FragCoord.xy / R; vec3 c = (texture(tex0, u).rgb + texture(tex1, u).rgb * P[1]) * P[0];
   c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); c = pow(clamp(c, 0., 1.), vec3(1. / 2.2)); o = vec4(c + (n(gl_FragCoord.xy) - .5) / 255., 1.); }`;
 let glx = null;
-const glProgs = new Map(), glTex = new Map();
+const glProgs = new Map(), glTex = new Map(), glLoading = new Map();
+let resets = 0; // resets in a row: after three, the layer is not tried again by itself
 function lightGL() {
-  if (glx?.gl.isContextLost()) { glx = null; glProgs.clear(); glTex.clear(); const e = new Error("The graphics card was reset. Try again."); e.reload = true; throw e; }
+  if (glx?.gl.isContextLost()) { glx = null; glProgs.clear(); glTex.clear(); const e = new Error("The graphics card was reset. Try again."); e.reload = ++resets <= 3; throw e; }
   if (glx) return glx;
   const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2", { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) throw new Error("Light layers need WebGL 2 with float colour.");
@@ -95,10 +96,14 @@ export function keepLight(layers) {
 }
 // Never rejects: a texture that cannot be made is remembered as its error, and drawing the layer reports it.
 export function loadLight(layer) {
-  return Promise.all((layer.textures || []).map((x) => makeTexture(x).catch((e) => { if (!e.reload) glTex.set(texKey(x), new Error("Light layer texture: " + (e.message || e))); })));
+  return Promise.all((layer.textures || []).map((x) => {
+    const key = texKey(x); if (glTex.has(key)) return; if (glLoading.has(key)) return glLoading.get(key);
+    const job = makeTexture(x).catch((e) => { if (e.reload) return makeTexture(x); throw e; }).catch((e) => { glTex.set(key, new Error("Light layer texture: " + (e.message || e))); }).finally(() => glLoading.delete(key));
+    glLoading.set(key, job); return job;
+  }));
 }
 async function makeTexture(x) {
-  const key = texKey(x); if (glTex.has(key)) return;
+  const key = texKey(x);
   if (x.text !== undefined) return void glTex.set(key, x.field ? textField(x) : textPoints(x));
   if (x.data) { const n = Math.ceil(x.data.length / 4), d = new Float32Array(n * 4); d.set(x.data); return void glTex.set(key, glTexture(n, 1, d, true)); }
   const im = new Image(); im.src = x.src; await im.decode(); const { gl } = lightGL(), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -116,7 +121,7 @@ export function drawLight(layer, time, W, H, { params, bloom, exposure }) {
     bufs = [make(W, H), make(W, H)]; for (let i = 1; i <= 7; i++) bufs.push(make(Math.max(1, W >> i), Math.max(1, H >> i)));
   }
   X.sizes.set(size, bufs);
-  const [A, Z, ...mips] = bufs, tex = (layer.textures || []).map((x) => { const t = glTex.get(texKey(x)); if (t instanceof Error) throw t; return t; });
+  const [A, Z, ...mips] = bufs, tex = (layer.textures || []).map((x) => { const t = glTex.get(texKey(x)); if (t instanceof Error) throw t; if (!t && !glLoading.has(texKey(x))) { const e = new Error("A light layer texture is loading."); e.reload = true; throw e; } return t; });
   const run = (pr, to, { t = [], p = params, prev, add, count, trail = 0 }) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H); gl.useProgram(pr.p);
     gl.uniform2f(pr.at.R, to ? to.w : W, to ? to.h : H); gl.uniform1f(pr.at.T, time); gl.uniform1fv(pr.at.P, p); gl.uniform1f(pr.at.trail, trail);
@@ -137,6 +142,6 @@ export function drawLight(layer, time, W, H, { params, bloom, exposure }) {
   mips.forEach((m, i) => run(glProgram(FULL_VERT, head + DOWN), m, { t: [i ? mips[i - 1].t : A.t], p: eight(1) }));
   for (let i = mips.length - 1; i > 0; i--) run(glProgram(FULL_VERT, head + UP), mips[i - 1], { t: [mips[i].t], p: eight(0.92), add: true });
   run(glProgram(FULL_VERT, head + FINISH), null, { t: [A.t, mips[0].t], p: eight(exposure, bloom / 700) });
-  lightGL(); // throws if the graphics card was reset while drawing
+  lightGL(); resets = 0; // throws if the graphics card was reset while drawing
   return canvas;
 }
