@@ -114,13 +114,14 @@ export const TYPES = {
   path: { ...PAINT, ...TRIM },
   particles: { fill: C("#ffffff"), rate: N(60, 0, 2000), life: N(2, 0.05, 30), speed: N(200), spread: N(360), direction: N(-90), gravity: N(0), particleSize: N(6, 0), areaWidth: N(0, 0), areaHeight: N(0, 0) },
   image: { width: N(400, 0), height: N(400, 0) },
+  light: { width: N(1920, 1, 7680), height: N(1080, 1, 7680), exposure: N(1, 0), bloom: N(100, 0), p1: N(0), p2: N(0), p3: N(0), p4: N(0), p5: N(0), p6: N(0), p7: N(0), p8: N(0) },
   null: {},
   camera: {},
 };
 const PLAIN = {
   id: "string", name: "string", type: "string", in: "number", out: "number", parent: "string", matte: "string", matteInvert: "boolean",
   blend: "string", motionBlur: "boolean", hidden: "boolean", locked: "boolean", repeat: "object",
-  text: "string", font: "string", weight: "number", align: "string", animate: "array", d: "string", src: "string", cap: "string", seed: "number",
+  text: "string", font: "string", weight: "number", align: "string", animate: "array", d: "string", src: "string", cap: "string", seed: "number", passes: "array", textures: "array", code: "string",
 };
 export const BLENDS = ["normal", "add", "screen", "multiply", "overlay", "difference", "exclusion", "color-dodge", "soft-light", "hard-light", "lighten", "darken"];
 export const ANIM_KEYS = ["x", "y", "scale", "rotation", "opacity", "blur"];
@@ -150,7 +151,8 @@ export function validate(doc) {
   const range = (k, a, b) => { if (!num(doc[k]) || doc[k] < a || doc[k] > b) bad(k, `Must be a number from ${a} to ${b}.`); };
   range("width", 16, 7680); range("height", 16, 7680); range("fps", 1, 120); range("duration", 0.05, 600);
   if (doc.background !== undefined && !isColor(doc.background)) bad("background", 'Must be a hex color such as "#0b0b10".');
-  for (const k of Object.keys(doc)) if (!["version", "name", "width", "height", "fps", "duration", "background", "layers"].includes(k)) bad(k, "Unknown field." + hint(k, ["version", "name", "width", "height", "fps", "duration", "background", "layers"]));
+  for (const k of Object.keys(doc)) if (!["version", "name", "width", "height", "fps", "duration", "background", "layers", "audio"].includes(k)) bad(k, "Unknown field." + hint(k, ["version", "name", "width", "height", "fps", "duration", "background", "layers", "audio"]));
+  if (doc.audio !== undefined && !(typeof doc.audio?.src === "string" && /^data:audio\/[\w.+-]+[;,]/.test(doc.audio.src))) bad("audio.src", "Must be a sound data URL (data:audio/wav;base64,...). Remote links are not loaded.");
   if (doc.name !== undefined && typeof doc.name !== "string") bad("name", "Must be text.");
   if (!Array.isArray(doc.layers)) { bad("layers", "Must be a list of layers. The first one is drawn at the back."); return errs; }
   if (doc.layers.length > 1000) { bad("layers", "At most 1000 layers."); return errs; }
@@ -210,6 +212,18 @@ export function validate(doc) {
     if (l.blend !== undefined && !BLENDS.includes(l.blend)) bad(at + ".blend", `Must be one of ${BLENDS.join(", ")}.`);
     if (l.type === "text" && typeof l.text !== "string") bad(at + ".text", "A text layer needs text.");
     if (l.type === "path" && typeof l.d !== "string") bad(at + ".d", "A path layer needs d, an SVG path string.");
+    if (l.type === "light") {
+      if (!Array.isArray(l.passes) || !l.passes.length || l.passes.length > 12) bad(at + ".passes", "Must be a list of 1 to 12 passes, each with GLSL code.");
+      else l.passes.forEach((p, i) => { if (!p || typeof p.code !== "string") bad(`${at}.passes[${i}].code`, "Must be GLSL code."); if (p?.count !== undefined && !(Number.isInteger(p.count) && p.count >= 1 && p.count <= 500000)) bad(`${at}.passes[${i}].count`, "Must be a whole number from 1 to 500000."); });
+      (Array.isArray(l.textures) ? l.textures : []).forEach((x, i) => { if (i > 3) bad(at + ".textures", "At most 4 textures."); const q = `${at}.textures[${i}]`;
+        if (!x || typeof x !== "object" || !(typeof x.text === "string" || Array.isArray(x.data) || (typeof x.src === "string" && /^data:image\/(png|jpeg|webp)[;,]/.test(x.src)))) return bad(q, "Must have text, data (numbers) or src (an image data URL).");
+        if (x.text !== undefined && (typeof x.text !== "string" || !x.text.trim() || x.text.length > 60)) bad(q + ".text", "Must be 1 to 60 letters.");
+        if (Array.isArray(x.data) && (!x.data.length || x.data.length > 65536 || !x.data.every(num))) bad(q + ".data", "Must be 1 to 65536 numbers.");
+        for (const [k, a, b] of [["count", 1, 1000000], ["weight", 1, 1000], ["edge", 0, 1], ["leading", 0.1, 5]]) if (x[k] !== undefined && (!num(x[k]) || x[k] < a || x[k] > b || (k === "count" && !Number.isInteger(x[k])))) bad(`${q}.${k}`, `Must be a ${k === "count" ? "whole " : ""}number from ${a} to ${b}.`);
+        if (x.font !== undefined && typeof x.font !== "string") bad(q + ".font", "Must be text."); if (x.field !== undefined && typeof x.field !== "boolean") bad(q + ".field", "Must be true or false."); });
+      if (Array.isArray(l.passes) && l.passes.reduce((s, p) => s + (num(p?.count) ? p.count : 0), 0) > 1000000) bad(at + ".passes", "At most 1000000 sparks in one layer.");
+      if (Array.isArray(l.passes)) l.passes.forEach((p, i) => { if (p?.trail !== undefined && !num(p.trail)) bad(`${at}.passes[${i}].trail`, "Must be a number of seconds."); });
+    }
     if (l.type === "image" && !/^data:image\/(png|jpeg|webp|gif|svg\+xml)[;,]/.test(l.src || "")) bad(at + ".src", "Must be an image data URL (data:image/png;base64,...). Remote links are not loaded.");
     if (isAnimated(l.repeat)) for (const [k, v] of Object.entries(l.repeat)) {
       if (!["count", "x", "y", "rotation", "scale", "opacity", "delay"].includes(k)) bad(`${at}.repeat.${k}`, "Unknown field. Use count, x, y, rotation, scale, opacity, delay.");

@@ -1,4 +1,5 @@
 import { get, parseColor, isLive, worldAt, cameraAt, ease, rng, hash } from "./engine.js";
+import { loadLight, keepLight, drawLight } from "./light.js";
 
 const OPS = { normal: "source-over", add: "lighter" };
 const pool = [];
@@ -32,11 +33,13 @@ function drawBlurred(ctx, src, r) {
   used = keep;
 }
 const images = new Map();
-export function loadImages(doc) {
-  return Promise.all(doc.layers.filter((l) => l.type === "image" && l.src && !images.has(l.src)).map((l) => {
+let pinned = []; // the light layers of a film being exported, whose textures must stay
+export function loadImages(doc, pin) {
+  const lights = doc.layers.filter((l) => l.type === "light"); if (pin !== undefined) pinned = pin ? lights : []; keepLight([...lights, ...pinned]);
+  return Promise.all([...lights.map(loadLight), ...doc.layers.filter((l) => l.type === "image" && l.src && !images.has(l.src)).map((l) => {
     const im = new Image(); im.src = l.src;
     return im.decode().then(() => images.set(l.src, im), () => {});
-  }));
+  })]);
 }
 const FONT = '"Inter","SF Pro Display","Helvetica Neue",Arial,sans-serif';
 let mctx;
@@ -57,7 +60,7 @@ export function layoutText(l, t) {
   let word = 0, W = 0;
   const rows = lines.map((s) => {
     const cs = split(s), long = cs.length > 400; let str = "", sum = 0;
-    const row = cs.map((c, i) => { const w = mctx.measureText(c).width, x = (long ? sum : mctx.measureText(str).width) + i * track; if (long) sum += w; else str += c; return { c, x, w }; });
+    const row = cs.map((c, i) => { const w = mctx.measureText(c).width, x = (long ? sum : mctx.measureText(str + c).width - w) + i * track; if (long) sum += w; else str += c; return { c, x, w }; });
     const w = (long ? sum : mctx.measureText(str).width) + Math.max(0, cs.length - 1) * track;
     W = Math.max(W, w);
     return { row, w };
@@ -120,7 +123,7 @@ function shape(l, t) {
     w = g("width"); h = g("height"); const r = Math.min(g("radius"), w / 2, h / 2);
     p.roundRect(-w / 2, -h / 2, w, h, r); len = 2 * (w + h) - 8 * r + 2 * Math.PI * r;
   } else if (l.type === "ellipse") {
-    w = g("width"); h = g("height"); p.ellipse(0, 0, w / 2, h / 2, -Math.PI / 2, 0, Math.PI * 2);
+    w = g("width"); h = g("height"); p.ellipse(0, 0, w / 2, h / 2, 0, -Math.PI / 2, Math.PI * 1.5);
     const a = w / 2, b = h / 2; len = Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
   } else {
     const n = Math.round(g("points")), R = g("outer"), r = g("inner"); w = h = R * 2; let q = null;
@@ -131,7 +134,7 @@ function shape(l, t) {
 }
 export function boundsOf(l, t) {
   if (l.type === "text") { const m = layoutText(l, t); return [-m.W / 2, -m.H / 2, m.W / 2, m.H / 2]; }
-  if (l.type === "image") { const w = get(l, "width", t), h = get(l, "height", t); return [-w / 2, -h / 2, w / 2, h / 2]; }
+  if (l.type === "image" || l.type === "light") { const w = get(l, "width", t), h = get(l, "height", t); return [-w / 2, -h / 2, w / 2, h / 2]; }
   if (l.type === "null" || l.type === "camera") return [-40, -40, 40, 40];
   if (l.type === "particles") { const w = Math.max(80, get(l, "areaWidth", t)), h = Math.max(80, get(l, "areaHeight", t)); return [-w / 2, -h / 2, w / 2, h / 2]; }
   return shape(l, t).box || [-40, -40, 40, 40];
@@ -201,6 +204,10 @@ function drawContent(ctx, l, t) {
   if (l.type === "text") return drawText(ctx, l, t);
   if (l.type === "particles") return drawParticles(ctx, l, t);
   if (l.type === "image") { const im = images.get(l.src), w = get(l, "width", t), h = get(l, "height", t); if (im) ctx.drawImage(im, -w / 2, -h / 2, w, h); return; }
+  if (l.type === "light") {
+    const w = get(l, "width", t), h = get(l, "height", t); // always drawn at full size, so the preview matches the export
+    ctx.drawImage(drawLight(l, t - (l.in ?? 0), Math.max(2, Math.min(7680, Math.round(w))), Math.max(2, Math.min(7680, Math.round(h))), { params: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => get(l, "p" + i, t)), bloom: get(l, "bloom", t), exposure: get(l, "exposure", t) }), -w / 2, -h / 2, w, h); return;
+  }
   if (l.type === "null" || l.type === "camera") return;
   const { path, len, box } = shape(l, t);
   const fill = paintStyle(ctx, l, t, box ? box[2] - box[0] : 1, box ? box[3] - box[1] : 1), stroke = get(l, "stroke", t), sw = get(l, "strokeWidth", t);

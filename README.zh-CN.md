@@ -4,7 +4,7 @@
 
 ![用 Tweenbox 做的三支短片](docs/hero.gif)
 
-**[在线试用](https://forevercrab321-svg.github.io/tweenbox/tweenbox.html)**，或者**[下载 tweenbox.html](https://github.com/forevercrab321-svg/tweenbox/releases/latest/download/tweenbox.html)**，双击打开就能用。不用安装，不用注册。打开之后，页面不会向其他网站发请求。整个编辑器不到 100 KB。
+**[在线试用](https://forevercrab321-svg.github.io/tweenbox/tweenbox.html)**，或者**[下载 tweenbox.html](https://github.com/forevercrab321-svg/tweenbox/releases/latest/download/tweenbox.html)**，双击打开就能用。不用安装，不用注册。打开之后，页面不会向其他网站发请求。整个编辑器约 118 KB。
 
 [English](README.md)
 
@@ -28,6 +28,8 @@ Claude Code、Codex 或 Cursor 改了 `film.json`，页面会当场更新。你�
 
 - 按字、词、行做动画的文字；图形、SVG 路径、图片、粒子
 - 几乎所有数字和颜色都能打关键帧，有缓动、弹簧、循环和抖动
+- 光效图层：用显卡运行 GLSL，自带泛光，能做发光、火花、水面、成千上万的粒子和立体字
+- 每支片子一段配乐，编辑器里能听，导出时写进 MP4
 - 带景深的镜头、父子层、遮罩、混合模式、模糊、发光、运动模糊、重复器
 - 可以拖动的时间轴，撤销，实时 JSON
 - 在浏览器里导出 MP4，全程在你自己的电脑上
@@ -36,7 +38,7 @@ Claude Code、Codex 或 Cursor 改了 `film.json`，页面会当场更新。你�
 
 ## 目前做不到
 
-没有音频，不能放视频素材，不能导入 After Effects 工程。导出需要浏览器支持用 WebCodecs 编码 H.264，目前在 Mac 上的 Chrome、Firefox 和 WebKit（Safari 用的引擎）里测过。Chrome 最快：6 秒的 1080p 影片导出约 5 秒，WebKit 约 45 秒；Firefox 里 1 秒影片约 23 秒。Safari 的画布没有滤镜，模糊和发光换了一种画法，和 Chrome 很接近但不完全一样。文字用你电脑上的字体，换一台电脑可能画得不一样。
+每支片子只能放一段声音，不能剪辑声音，不能放视频素材，不能导入 After Effects 工程。导出需要浏览器支持用 WebCodecs 编码 H.264，目前在 Mac 上的 Chrome、Firefox 和 WebKit（Safari 用的引擎）里测过。Chrome 最快：6 秒的 1080p 影片导出约 5 秒，WebKit 约 45 秒；Firefox 里 1 秒影片约 23 秒。Safari 的画布没有滤镜，模糊和发光换了一种画法，和 Chrome 很接近但不完全一样。声音和光效图层目前只在 Mac 上的 Chrome 里测过。光效图层需要 WebGL 2；工程里的 GLSL 代码会在你的显卡上运行，所以只打开你信任的人给的工程。文字用你电脑上的字体，换一台电脑可能画得不一样。
 
 ## 开发
 
