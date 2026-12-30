@@ -36,3 +36,17 @@ test("mp4 boxes add up", () => {
   let o = 0; const names = []; while (o < b.length) { names.push(String.fromCharCode(...b.slice(o + 4, o + 8))); o += d.getUint32(o); }
   assert.equal(o, b.length); assert.deepEqual(names, ["ftyp", "moov", "mdat"]);
 });
+
+test("mp4 with sound: every chunk offset points at its own data", () => {
+  const V = Array.from({ length: 70 }, (_, i) => ({ data: new Uint8Array(9).fill(i + 1), key: i % 60 === 0 })), A = Array.from({ length: 110 }, (_, i) => new Uint8Array(5).fill(i + 101));
+  const b = muxMp4({ width: 64, height: 64, fps: 30, avcC: new Uint8Array(8), samples: V, audio: { asc: new Uint8Array([0x11, 0x90]), rate: 48000, channels: 2, skip: 0, length: 112000, samples: A } }), d = new DataView(b.buffer);
+  const find = (type) => { const at = []; for (let i = 0; i < b.length - 4; i++) if (String.fromCharCode(...b.slice(i, i + 4)) === type) at.push(i + 4); return at; };
+  const read = (n) => { const [sc, sz, co] = ["stsc", "stsz", "stco"].map((k) => find(k)[n] + 4), runs = Array.from({ length: d.getUint32(sc) }, (_, i) => [d.getUint32(sc + 4 + i * 12), d.getUint32(sc + 8 + i * 12)]), got = []; let s = 0;
+    for (let c = 1; c <= d.getUint32(co); c++) { let o = d.getUint32(co + c * 4); const m = runs.filter(([f]) => f <= c).pop()[1]; for (let k = 0; k < m; k++) { const z = d.getUint32(sz + 8 + s++ * 4); got.push([z, b[o], b[o + z - 1]]); o += z; } } return got; };
+  assert.deepEqual(read(0), V.map((v) => [9, v.data[0], v.data[0]])); assert.deepEqual(read(1), A.map((a) => [5, a[0], a[0]]));
+  let o = 0; while (o < b.length) o += d.getUint32(o); assert.equal(o, b.length);
+});
+test("audio must be embedded", () => {
+  const film = (audio) => ({ version: 1, name: "x", width: 64, height: 64, fps: 30, duration: 1, layers: [], audio });
+  assert.deepEqual(validate(film({ src: "data:audio/wav;base64,AAAA" })), []); assert.equal(validate(film({ src: "https://example.com/a.mp3" }))[0].path, "audio.src");
+});

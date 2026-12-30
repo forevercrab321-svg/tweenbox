@@ -40,7 +40,7 @@ function load(d, { keep = false, send = true } = {}) {
 function undo(a, b) { if (!a.length) return; const now = doc; let d; do d = a.pop(); while (d && (validate(d).length || same(d, now))); if (!d) return refresh(); b.push(now); doc = d; group = null; keySel = null; if (!layer()) sel = null; t = Math.min(t, lastTime()); fit(); refresh(); push(); }
 const lastTime = () => Math.max(0, doc.duration - 1 / doc.fps);
 const seek = (x) => { t = Math.min(lastTime(), Math.max(0, Math.round(x * doc.fps) / doc.fps)); if (playing) { from = t; started = performance.now(); } dirty = true; if (!playing) panel(); };
-function play(on) { playing = on; from = t >= lastTime() - 1e-6 ? 0 : t; if (on) t = from; started = performance.now(); $("play").textContent = on ? "❚❚" : "▶"; dirty = true; if (!on) { t = Math.min(lastTime(), Math.round(t * doc.fps) / doc.fps); panel(); } }
+function play(on) { playing = on; sndBlocked = false; from = t >= lastTime() - 1e-6 ? 0 : t; if (on) t = from; started = performance.now(); $("play").textContent = on ? "❚❚" : "▶"; dirty = true; if (!on) { t = Math.min(lastTime(), Math.round(t * doc.fps) / doc.fps); panel(); } }
 
 // --- stage
 let box = { x: 0, y: 0, s: 1 };
@@ -94,7 +94,7 @@ const withoutKeys = (p, v) => (p.wiggle ? { value: v, wiggle: p.wiggle } : v);
 const ROW = 26, TOP = 26, LEFT = 210;
 const tx = (time) => LEFT + (time / doc.duration) * (lines.clientWidth - LEFT - 16), xt = (x) => ((x - LEFT) / (lines.clientWidth - LEFT - 16)) * doc.duration;
 function rows() { const out = []; for (let i = doc.layers.length - 1; i >= 0; i--) { const l = doc.layers[i]; out.push({ l }); if (l.id === sel) for (const [k, v] of Object.entries(l)) if (isAnimated(v) && v.keys) out.push({ l, k, keys: v.keys }); } return out; }
-const HUE = { text: "#ff6a3d", rect: "#5b8cff", ellipse: "#38c6b4", star: "#e8b931", path: "#c77dff", particles: "#ff7eb6", image: "#8fd14f", null: "#8b93a3", camera: "#e9ebf1" };
+const HUE = { text: "#ff6a3d", rect: "#5b8cff", ellipse: "#38c6b4", star: "#e8b931", path: "#c77dff", particles: "#ff7eb6", image: "#8fd14f", light: "#ffd166", null: "#8b93a3", camera: "#e9ebf1" };
 function drawLines() {
   const w = lines.clientWidth || $("tl").clientWidth, R = rows(), h = Math.max($("tl").clientHeight, TOP + R.length * ROW + 8), dpr = Math.min(2, devicePixelRatio || 1);
   if (lines.width !== Math.round(w * dpr) || lines.height !== Math.round(h * dpr)) { lines.width = Math.round(w * dpr); lines.height = Math.round(h * dpr); lines.style.height = h + "px"; }
@@ -210,7 +210,16 @@ for (const type of [...Object.keys(NEW), "image"]) $("add").append(el("button", 
 function addLayer(type, extra) { const id = fresh(type); if (commit((d) => d.layers.push({ id, type, x: d.width / 2, y: d.height / 2, ...clone(extra) }))) { sel = id; loadImages(doc).then(() => (dirty = true)); refresh(); } }
 function pickImage() { const i = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,image/svg+xml", onchange: () => { const f = i.files[0]; if (!f) return; if (f.size > 8e6) return toast("Pick an image under 8 MB."); const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const s = Math.min(1, (doc.width * 0.6) / im.width, (doc.height * 0.6) / im.height); addLayer("image", { src: r.result, width: Math.round((im.width || 400) * s), height: Math.round((im.height || 400) * s) }); }; im.onerror = () => toast("That file could not be read as an image."); im.src = r.result; }; r.readAsDataURL(f); } }); i.click(); }
 
-function refresh() { $("name").textContent = `${doc.name || "Untitled"}, ${doc.width}×${doc.height}`; $("undo").disabled = !past.length; $("redo").disabled = !future.length; panel(); dirty = true; }
+$("add").append(el("button", { id: "sound", textContent: "Sound", onclick: () => { if (!doc.audio) return pickSound(); if (commit((d) => { delete d.audio; })) { refresh(); toast("Sound removed. Undo brings it back."); } } }));
+function pickSound() { const i = el("input", { type: "file", accept: "audio/*", onchange: () => { const f = i.files[0]; if (!f) return; if (f.size > 20e6) return toast("Pick a sound under 20 MB."); const r = new FileReader(); r.onload = () => { if (commit((d) => { d.audio = { src: r.result }; })) refresh(); else toast("That file could not be read as sound."); }; r.readAsDataURL(f); } }); i.click(); }
+// The sound follows the picture's clock while the film plays.
+const snd = new Audio(); let sndSrc = "", sndBlocked = false;
+function syncSound() {
+  const src = doc.audio?.src || ""; if (src !== sndSrc) { sndSrc = src; snd.pause(); if (src) snd.src = src; }
+  if (!src || !playing || exporting || sndBlocked || t >= (snd.duration || Infinity)) { if (!snd.paused) snd.pause(); return; }
+  if (snd.paused) { snd.currentTime = t; snd.play().catch((e) => { if (e.name !== "AbortError") sndBlocked = true; }); } else if (Math.abs(snd.currentTime - t) > 0.15) snd.currentTime = t;
+}
+function refresh() { $("sound").textContent = doc.audio ? "Remove sound" : "Sound"; $("name").textContent = `${doc.name || "Untitled"}, ${doc.width}×${doc.height}`; $("undo").disabled = !past.length; $("redo").disabled = !future.length; panel(); dirty = true; }
 
 // --- export
 // Browsers slow timers down to one a second in a hidden tab. Messages keep the export at full speed there.
@@ -225,12 +234,28 @@ async function canEncode(cfg) {
     return !bad && got === 1;
   } catch { return false; } finally { if (E && E.state !== "closed") E.close(); }
 }
+const bytesOf = (url) => { const i = url.indexOf(","), body = url.slice(i + 1); return Uint8Array.from(/;base64$/i.test(url.slice(0, i)) ? atob(body) : decodeURIComponent(body), (c) => c.charCodeAt(0)).buffer; };
+// The film's sound as AAC, cut or padded to the film's length. Null when the film has none.
+async function encodeSound(film) {
+  if (!film.audio?.src) return null;
+  const rate = 48000, cfg = { codec: "mp4a.40.2", sampleRate: rate, numberOfChannels: 2, bitrate: 256000 }, length = Math.round(film.duration * rate);
+  if (typeof AudioEncoder === "undefined" || !(await AudioEncoder.isConfigSupported(cfg).catch(() => null))?.supported) throw new Error("this browser cannot encode sound. Use Chrome or Edge, or remove the sound.");
+  const off = new OfflineAudioContext(2, length, rate), node = off.createBufferSource();
+  try { node.buffer = await off.decodeAudioData(bytesOf(film.audio.src)); } catch { throw new Error("the sound could not be read."); }
+  node.connect(off.destination); node.start(); const pcm = await off.startRendering(), L = pcm.getChannelData(0), R = pcm.getChannelData(1), samples = []; let asc = null, fail = null;
+  const E = new AudioEncoder({ output: (c, m) => { const d = m?.decoderConfig?.description; if (d) asc = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0)); const b = new Uint8Array(c.byteLength); c.copyTo(b); samples.push(b); }, error: (e) => (fail = e) });
+  E.configure(cfg);
+  for (let i = 0; i < length && !fail; i += 4800) { const n = Math.min(4800, length - i), data = new Float32Array(n * 2); data.set(L.subarray(i, i + n)); data.set(R.subarray(i, i + n), n); const a = new AudioData({ format: "f32-planar", sampleRate: rate, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((i / rate) * 1e6), data }); E.encode(a); a.close(); }
+  if (!fail) await E.flush(); if (E.state !== "closed") E.close(); if (fail || !asc || !samples.length) throw fail || new Error("the sound could not be encoded.");
+  // AAC encoders put a little silence first: 2112 samples in Chrome on a Mac (measured). Elsewhere it may differ by up to 25 ms.
+  return { asc, rate, channels: 2, length, skip: 2112, samples };
+}
 async function exportMp4() {
   if (exporting) return; if (playing) play(false);
   if (typeof VideoEncoder === "undefined") return toast("This browser cannot encode video. Try a current Chrome, Edge or Safari.");
   exporting = true;
   const film = clone(doc), W = film.width & ~1, H = film.height & ~1, fps = film.fps, total = Math.max(1, Math.round(film.duration * fps));
-  const cfg = { width: W, height: H, bitrate: Math.min(40e6, Math.max(2e6, W * H * fps * 0.12)), framerate: fps, avc: { format: "avc" }, bitrateMode: "variable" };
+  const cfg = { width: W, height: H, bitrate: Math.min(40e6, Math.max(2e6, W * H * fps * (film.layers.some((l) => l.type === "light") ? 0.3 : 0.12))), framerate: fps, avc: { format: "avc" }, bitrateMode: "variable" };
   // Browsers can claim support and still fail on the first frame (Firefox does with "realtime"), so encode one to find out.
   // "realtime" comes first because it never reorders frames.
   let codec = null; for (const latencyMode of ["realtime", "quality"]) { for (const c of ["avc1.640034", "avc1.640033", "avc1.64002a", "avc1.640028", "avc1.42e034"]) if (!codec && await canEncode({ ...cfg, latencyMode, codec: c })) codec = c; if (codec) { cfg.latencyMode = latencyMode; break; } }
@@ -247,11 +272,13 @@ async function exportMp4() {
       if (i % 5 === 0) { $("prog").value = i / total; $("dlgM").textContent = `Frame ${i + 1} of ${total}`; await breathe(); }
     }
     if (fail) throw fail; if (stop) return toast("Export cancelled");
+    $("dlgM").textContent = film.audio ? "Adding the sound" : "";
+    const audio = await encodeSound(film);
     await E.flush(); if (fail) throw fail;
     // Frame order must match time order, because the file stores no reordering table.
     if (samples.length !== total || !avcC) throw new Error(`The encoder returned ${samples.length} of ${total} frames.`);
     if (samples.some((s, i) => i && s.ts <= samples[i - 1].ts)) throw new Error("The encoder reordered frames.");
-    const blob = new Blob([muxMp4({ width: W, height: H, fps, avcC, samples })], { type: "video/mp4" }); window.lastExport = blob;
+    const blob = new Blob([muxMp4({ width: W, height: H, fps, avcC, samples, audio })], { type: "video/mp4" }); window.lastExport = blob;
     save(blob, "mp4"); toast(`Exported ${total} frames in ${num((performance.now() - began) / 1000)}s`);
   } catch (e) { toast("Export failed: " + (e.message || e)); } finally { if (E.state !== "closed") E.close(); exporting = false; $("dlg").close(); }
 }
@@ -373,13 +400,13 @@ addEventListener("beforeunload", (e) => { if (!token && !draftSaved) saveDraft()
 const mayReplace = () => !token || confirm("This replaces the project in the linked file. Undo brings it back while this page stays open. Continue?");
 
 export const GUIDE = `You are editing a Tweenbox motion design project. It is one JSON file. Return or save the whole valid JSON.
-Top level: version 1, name, width, height, fps, duration (seconds), background "#rrggbb", layers (first is at the back).
+Top level: version 1, name, width, height, fps, duration (seconds), background "#rrggbb", layers (first is at the back), and optional audio {"src":"data:audio/wav;base64,..."}, one sound that starts with the film.
 Every layer: id (unique), type, optional name, in, out (seconds), parent (id), matte (id of a layer used as mask), matteInvert, blend (${BLENDS.join(", ")}), motionBlur, hidden.
 Any number or color can be animated: {"keys":[{"t":0,"v":0,"ease":"out"},{"t":1,"v":100}],"loop":"cycle|pingpong","wiggle":{"freq":2,"amp":10}}. ease shapes the move to the next key: ${Object.keys(EASES).join(", ")} or [x1,y1,x2,y2].
 All layers: ${Object.keys(COMMON).join(", ")}. x and y are the layer centre in pixels, scale and opacity are 0-100, z above 0 is further away.
 ${Object.entries(TYPES).filter(([, v]) => Object.keys(v).length).map(([k, v]) => `${k}: ${Object.keys(v).join(", ")}`).join("\n")}
 text also has text, font, weight, align and animate: [{"by":"char|word|line","mode":"in|out","order":"forward|reverse|center|random","start":0,"duration":0.8,"stagger":0.05,"ease":"out","from":{"y":80,"opacity":0,"blur":10,"scale":50,"rotation":10}}].
-path has d (SVG path). image has src (data URL only). camera moves the view: x, y, z, rotation. repeat on any layer: {"count":12,"x":0,"y":0,"rotation":30,"scale":100,"opacity":-5,"delay":0.05}.
+path has d (SVG path). image has src (data URL only). camera moves the view: x, y, z, rotation. light draws GLSL on the graphics card with bloom: width, height, exposure, bloom, p1 to p8 (animatable, read as P[0] to P[7]), code (shared functions), textures (up to 4: {"text":"2027","count":20000} for points on letters, {"text":"2027","field":true} for the distance to the edge of the letters, {"data":[numbers]}, or {"src":"data:image/png..."}, read as tex0 to tex3) and passes, drawn in order. A picture pass is {"code":"vec3 image(vec2 px){...}"} and can read what is below with prev; a sparks pass is {"code":"void spark(int id, float t, out vec2 pos, out float size, out vec3 color){...}","count":5000,"trail":0.05}. R is the size in pixels, T the time in seconds, y points up. repeat on any layer: {"count":12,"x":0,"y":0,"rotation":30,"scale":100,"opacity":-5,"delay":0.05}.
 Limits: 1000 layers, repeat count 1-500, font weight 1-1000, under 15000 live particles (rate x life x repeat count) and 20000 letters per layer, and a total that the check command enforces.
 Someone may be editing the same file. Read it again right before you write, and change only what you need.
 Good motion: overlap moves, use out for entrances and in for exits, stagger letters 0.02-0.07s, and give the eye one main thing at a time.`;
@@ -413,6 +440,7 @@ document.onkeydown = (e) => {
 };
 function frame() {
   if (playing && !exporting) { t = from + (performance.now() - started) / 1000; if (t >= doc.duration) { t %= doc.duration; from = t; started = performance.now(); } dirty = true; }
+  syncSound();
   if (dirty && !exporting) { dirty = false; try { renderFrame(vctx, doc, t, { scale: view.width / doc.width, motionBlur: !playing }); drawOver(); drawLines(); } catch (e) { showError("This frame could not be drawn: " + e.message); } $("time").textContent = `${t.toFixed(2)}s / ${num(doc.duration)}s  f${Math.floor(t * doc.fps + 1e-6)}`; }
   requestAnimationFrame(frame);
 }

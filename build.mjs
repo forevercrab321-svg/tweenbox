@@ -2,7 +2,7 @@
 import { readFileSync as r, writeFileSync } from "node:fs";
 const at = (f) => new URL("./src/" + f, import.meta.url);
 const seen = new Map();
-const js = ["engine.js", "mp4.js", "render.js", "demos.js", "ui.js"].map((f) => {
+const js = ["engine.js", "mp4.js", "light.js", "render.js", "demos.js", "ui.js"].map((f) => {
   const s = r(at(f), "utf8").replace(/^import .*?from "\.\/.*?";\n/gm, "").replace(/^export /gm, "");
   for (const m of s.matchAll(/^(?:async )?(?:const|let|function) ([\w$]+)|^let (.+);$/gm)) { const n = m[1]; if (n && seen.has(n)) throw new Error(`"${n}" is declared in both ${seen.get(n)} and ${f}`); if (n) seen.set(n, f); }
   return s;
