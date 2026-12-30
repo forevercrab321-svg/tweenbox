@@ -1,0 +1,20 @@
+{
+  "width": 1920, "height": 1080, "fps": 24, "duration": 4, "samples": 40,
+  "set": { "type": "yard", "tile": "models/tile.sculta" },
+  "objects": [
+    { "model": "models/door.sculta", "parts": ["postl", "postr", "lintel", "sill"], "at": [0, 0, 4.98] },
+    { "model": "models/door.sculta", "parts": ["stonel", "stoner"], "material": "stone", "at": [0, 0, 4.95] },
+    { "model": "models/door.sculta", "parts": ["leafl", "bl"], "at": [-0.635, 0.17, 5.02], "yaw": -3 },
+    { "model": "models/door.sculta", "parts": ["leafr", "br"], "at": [0.635, 0.17, 5.02], "yaw": 29 },
+    { "model": "models/door.sculta", "parts": ["studs"], "material": "iron", "at": [0.635, 0.17, 5.02], "yaw": 29 },
+    { "model": "models/ring.sculta", "material": "iron", "at": [-0.086, 1.16, 5.027], "yaw": -3 },
+    { "model": "models/ring.sculta", "material": "iron", "at": [0.143, 1.16, 5.267], "yaw": 29 }
+  ],
+  "camera": { "keys": [
+    { "t": 0, "at": [0.7, 1.52, -0.5], "look": [0.5, 0.1, 2.2] },
+    { "t": 1.6, "at": [0.45, 1.52, 0.8], "look": [0, 1.3, 5] },
+    { "t": 4, "at": [0.15, 1.52, 2.4], "look": [0, 1.32, 5] }
+  ] },
+  "torch": { "power": 100, "keys": [[0, 0.45], [1.7, 1.1], [4, 0.8]] },
+  "haze": 0.2, "moon": 0.16
+}

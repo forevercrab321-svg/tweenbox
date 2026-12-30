@@ -40,6 +40,10 @@ Claude Code、Codex 或 Cursor 改了 `film.json`，页面会当场更新。你�
 
 每支片子只能放一段声音，不能剪辑声音，不能放视频素材，不能导入 After Effects 工程。导出需要浏览器支持用 WebCodecs 编码 H.264，目前在 Mac 上的 Chrome、Firefox 和 WebKit（Safari 用的引擎）里测过。Chrome 最快：6 秒的 1080p 影片导出约 5 秒，WebKit 约 45 秒；Firefox 里 1 秒影片约 23 秒。Safari 的画布没有滤镜，模糊和发光换了一种画法，和 Chrome 很接近但不完全一样。声音和光效图层目前只在 Mac 上的 Chrome 里测过。光效图层需要 WebGL 2；工程里的 GLSL 代码会在你的显卡上运行，所以只打开你信任的人给的工程。文字用你电脑上的字体，换一台电脑可能画得不一样。
 
+## 写实镜头
+
+[real/](real/README.md) 是附加工具，用来做像夜里实拍的镜头：[Sculta](https://github.com/wrong-nebula/sculta) 用文字建道具，光线追踪程序打光，Tweenbox 影片叠在上面当字幕和片名。需要 Apple 芯片的 Mac 和几样工具；编辑器本身仍然什么都不用装。
+
 ## 开发
 
 没有依赖，需要 Node 22 或更新版本。

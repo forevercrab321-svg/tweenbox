@@ -1,0 +1,4 @@
+def bar(x,y,z,w=0.004) = box(x,y,z) | bevel(sharp,w,segs=2)
+top = bar(1.05,0.17,0.036,0.007) | move(0,0,0.45)
+legs = union([bar(0.042,0.036,0.45) | rot(sy*7,-sx*9,0) | move(sx*0.40,sy*0.075,0.22) for sx in [-1,1] for sy in [-1,1]])
+rungs = union([bar(0.026,0.17,0.030) | move(x,0,0.17) for x in [-0.41,0.41]])

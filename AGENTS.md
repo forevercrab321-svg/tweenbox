@@ -20,3 +20,5 @@ Someone may be editing the same file. Read it again right before you write, and 
 Good motion: overlap moves, use out for entrances and in for exits, stagger letters 0.02-0.07s, and give the eye one main thing at a time.
 
 Check your work with `node tweenbox.mjs check film.json`.
+
+For shots that look filmed at night, see real/README.md: a separate scene file rendered to MP4, with a Tweenbox film on top as titles.

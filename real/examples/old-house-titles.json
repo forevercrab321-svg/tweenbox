@@ -1,0 +1,9 @@
+{
+  "version": 1, "name": "old house titles", "width": 1920, "height": 1080, "fps": 24, "duration": 5, "background": "#000000",
+  "layers": [
+    { "id": "line", "type": "text", "text": "Nobody has lived here for forty years.", "x": 960, "y": 960, "size": 46, "weight": 500, "fill": "#ffffff", "in": 0.4, "out": 2.4,
+      "animate": [{ "by": "line", "start": 0, "duration": 0.3, "stagger": 0, "ease": "out", "from": { "opacity": 0 } }] },
+    { "id": "title", "type": "text", "text": "THE CHAIR", "x": 960, "y": 300, "size": 150, "tracking": 200, "weight": 700, "fill": "#c8281e", "in": 3.6,
+      "animate": [{ "by": "char", "start": 0, "duration": 0.6, "stagger": 0.05, "ease": "out", "from": { "opacity": 0, "blur": 14 } }] }
+  ]
+}

@@ -14,4 +14,4 @@ console.log(`tweenbox.html ${(html.length / 1024).toFixed(1)} KB`);
 // AGENTS.md is the same guide the "Copy for agent" button gives, so the two cannot drift apart.
 const src = r(at("ui.js"), "utf8"), guide = src.slice(src.indexOf("GUIDE = `") + 8, src.indexOf("`;", src.indexOf("GUIDE = `")) + 1);
 const { TYPES, COMMON, BLENDS, EASES } = await import("./src/engine.js");
-writeFileSync(new URL("./AGENTS.md", import.meta.url), "# Tweenbox project format\n\n" + new Function("TYPES", "COMMON", "BLENDS", "EASES", "return " + guide)(TYPES, COMMON, BLENDS, EASES) + "\n\nCheck your work with `node tweenbox.mjs check film.json`.\n");
+writeFileSync(new URL("./AGENTS.md", import.meta.url), "# Tweenbox project format\n\n" + new Function("TYPES", "COMMON", "BLENDS", "EASES", "return " + guide)(TYPES, COMMON, BLENDS, EASES) + "\n\nCheck your work with `node tweenbox.mjs check film.json`.\n\nFor shots that look filmed at night, see real/README.md: a separate scene file rendered to MP4, with a Tweenbox film on top as titles.\n");
