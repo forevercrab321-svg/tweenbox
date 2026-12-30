@@ -37,7 +37,7 @@ function load(d, { keep = false, send = true } = {}) {
   loadImages(doc).then(() => (dirty = true)); fit(); refresh(); if (send) push();
   return true;
 }
-function undo(a, b) { if (!a.length) return; const now = doc; let d; do d = a.pop(); while (d && (validate(d).length || same(d, now))); if (!d) return refresh(); b.push(now); doc = d; group = null; keySel = null; if (!layer()) sel = null; t = Math.min(t, lastTime()); fit(); refresh(); push(); }
+function undo(a, b) { if (!a.length) return; const now = doc; let d; do d = a.pop(); while (d && (validate(d).length || same(d, now))); if (!d) return refresh(); b.push(now); doc = d; group = null; keySel = null; if (!layer()) sel = null; t = Math.min(t, lastTime()); loadImages(doc).then(() => (dirty = true)); fit(); refresh(); push(); }
 const lastTime = () => Math.max(0, doc.duration - 1 / doc.fps);
 const seek = (x) => { t = Math.min(lastTime(), Math.max(0, Math.round(x * doc.fps) / doc.fps)); if (playing) { from = t; started = performance.now(); } dirty = true; if (!playing) panel(); };
 function play(on) { playing = on; sndBlocked = false; from = t >= lastTime() - 1e-6 ? 0 : t; if (on) t = from; started = performance.now(); $("play").textContent = on ? "❚❚" : "▶"; dirty = true; if (!on) { t = Math.min(lastTime(), Math.round(t * doc.fps) / doc.fps); panel(); } }
@@ -215,7 +215,7 @@ function pickSound() { const i = el("input", { type: "file", accept: "audio/*", 
 // The sound follows the picture's clock while the film plays.
 const snd = new Audio(); let sndSrc = "", sndBlocked = false;
 function syncSound() {
-  const src = doc.audio?.src || ""; if (src !== sndSrc) { sndSrc = src; snd.pause(); if (src) snd.src = src; }
+  const src = doc.audio?.src || ""; if (src !== sndSrc) { sndSrc = src; sndBlocked = false; snd.pause(); if (src) snd.src = src; }
   if (!src || !playing || exporting || sndBlocked || t >= (snd.duration || Infinity)) { if (!snd.paused) snd.pause(); return; }
   if (snd.paused) { snd.currentTime = t; snd.play().catch((e) => { if (e.name !== "AbortError") sndBlocked = true; }); } else if (Math.abs(snd.currentTime - t) > 0.15) snd.currentTime = t;
 }
@@ -264,6 +264,8 @@ async function exportMp4() {
   $("dlgT").textContent = "Exporting MP4"; $("dlgM").textContent = ""; $("prog").value = 0; $("cancel").onclick = () => (stop = true); $("dlg").oncancel = (e) => { e.preventDefault(); stop = true; }; $("dlg").showModal();
   const E = new VideoEncoder({ output: (c, m) => { if (m?.decoderConfig?.description) { const d = m.decoderConfig.description; avcC = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0)); } const b = new Uint8Array(c.byteLength); c.copyTo(b); samples.push({ data: b, key: c.type === "key", ts: c.timestamp }); }, error: (e) => (fail = e) });
   try {
+    if (film.audio) { $("dlgM").textContent = "Reading the sound"; await breathe(); }
+    const audio = await encodeSound(film);
     E.configure({ ...cfg, codec }); await loadImages(film); await document.fonts?.ready;
     const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { alpha: false });
     for (let i = 0; i < total && !stop && !fail; i++) {
@@ -272,8 +274,6 @@ async function exportMp4() {
       if (i % 5 === 0) { $("prog").value = i / total; $("dlgM").textContent = `Frame ${i + 1} of ${total}`; await breathe(); }
     }
     if (fail) throw fail; if (stop) return toast("Export cancelled");
-    $("dlgM").textContent = film.audio ? "Adding the sound" : "";
-    const audio = await encodeSound(film);
     await E.flush(); if (fail) throw fail;
     // Frame order must match time order, because the file stores no reordering table.
     if (samples.length !== total || !avcC) throw new Error(`The encoder returned ${samples.length} of ${total} frames.`);
@@ -406,7 +406,7 @@ Any number or color can be animated: {"keys":[{"t":0,"v":0,"ease":"out"},{"t":1,
 All layers: ${Object.keys(COMMON).join(", ")}. x and y are the layer centre in pixels, scale and opacity are 0-100, z above 0 is further away.
 ${Object.entries(TYPES).filter(([, v]) => Object.keys(v).length).map(([k, v]) => `${k}: ${Object.keys(v).join(", ")}`).join("\n")}
 text also has text, font, weight, align and animate: [{"by":"char|word|line","mode":"in|out","order":"forward|reverse|center|random","start":0,"duration":0.8,"stagger":0.05,"ease":"out","from":{"y":80,"opacity":0,"blur":10,"scale":50,"rotation":10}}].
-path has d (SVG path). image has src (data URL only). camera moves the view: x, y, z, rotation. light draws GLSL on the graphics card with bloom: width, height, exposure, bloom, p1 to p8 (animatable, read as P[0] to P[7]), code (shared functions), textures (up to 4: {"text":"2027","count":20000} for points on letters, {"text":"2027","field":true} for the distance to the edge of the letters, {"data":[numbers]}, or {"src":"data:image/png..."}, read as tex0 to tex3) and passes, drawn in order. A picture pass is {"code":"vec3 image(vec2 px){...}"} and can read what is below with prev; a sparks pass is {"code":"void spark(int id, float t, out vec2 pos, out float size, out vec3 color){...}","count":5000,"trail":0.05}. R is the size in pixels, T the time in seconds, y points up. repeat on any layer: {"count":12,"x":0,"y":0,"rotation":30,"scale":100,"opacity":-5,"delay":0.05}.
+path has d (SVG path). image has src (data URL only). camera moves the view: x, y, z, rotation. light draws GLSL on the graphics card with bloom: width, height, exposure, bloom, p1 to p8 (animatable, read as P[0] to P[7]), code (shared functions), textures (up to 4: {"text":"2027","count":20000} for points on letters, {"text":"2027","field":true} for the distance to the edge of the letters, {"data":[numbers]}, or {"src":"data:image/png..."}, all with y up, read as tex0 to tex3) and passes, drawn in order. A picture pass is {"code":"vec3 image(vec2 px){...}"} and can read what is below with prev; a sparks pass is {"code":"void spark(int id, float t, out vec2 pos, out float size, out vec3 color){...}","count":5000,"trail":0.05}. R is the size in pixels, T the time in seconds, y points up. repeat on any layer: {"count":12,"x":0,"y":0,"rotation":30,"scale":100,"opacity":-5,"delay":0.05}.
 Limits: 1000 layers, repeat count 1-500, font weight 1-1000, under 15000 live particles (rate x life x repeat count) and 20000 letters per layer, and a total that the check command enforces.
 Someone may be editing the same file. Read it again right before you write, and change only what you need.
 Good motion: overlap moves, use out for entrances and in for exits, stagger letters 0.02-0.07s, and give the eye one main thing at a time.`;
@@ -441,7 +441,7 @@ document.onkeydown = (e) => {
 function frame() {
   if (playing && !exporting) { t = from + (performance.now() - started) / 1000; if (t >= doc.duration) { t %= doc.duration; from = t; started = performance.now(); } dirty = true; }
   syncSound();
-  if (dirty && !exporting) { dirty = false; try { renderFrame(vctx, doc, t, { scale: view.width / doc.width, motionBlur: !playing }); drawOver(); drawLines(); } catch (e) { showError("This frame could not be drawn: " + e.message); } $("time").textContent = `${t.toFixed(2)}s / ${num(doc.duration)}s  f${Math.floor(t * doc.fps + 1e-6)}`; }
+  if (dirty && !exporting) { dirty = false; try { renderFrame(vctx, doc, t, { scale: view.width / doc.width, motionBlur: !playing }); drawOver(); drawLines(); if (errorKind === "draw") showError(""); } catch (e) { showError("This frame could not be drawn: " + e.message, "draw"); if (e.reload) loadImages(doc).then(() => (dirty = true)); } $("time").textContent = `${t.toFixed(2)}s / ${num(doc.duration)}s  f${Math.floor(t * doc.fps + 1e-6)}`; }
   requestAnimationFrame(frame);
 }
 new ResizeObserver(fit).observe($("stage")); new ResizeObserver(fit).observe($("tl"));

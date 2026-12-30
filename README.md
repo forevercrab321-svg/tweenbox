@@ -4,7 +4,7 @@
 
 ![Three films made in Tweenbox](docs/hero.gif)
 
-**[Try it in your browser](https://forevercrab321-svg.github.io/tweenbox/tweenbox.html)**, or **[download tweenbox.html](https://github.com/forevercrab321-svg/tweenbox/releases/latest/download/tweenbox.html)** and open it. There is nothing to install and no account. Once it is open, the page makes no requests to other sites. The whole editor is about 113 KB.
+**[Try it in your browser](https://forevercrab321-svg.github.io/tweenbox/tweenbox.html)**, or **[download tweenbox.html](https://github.com/forevercrab321-svg/tweenbox/releases/latest/download/tweenbox.html)** and open it. There is nothing to install and no account. Once it is open, the page makes no requests to other sites. The whole editor is about 117 KB.
 
 [中文说明](README.zh-CN.md)
 

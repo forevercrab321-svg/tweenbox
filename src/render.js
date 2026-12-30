@@ -1,5 +1,5 @@
 import { get, parseColor, isLive, worldAt, cameraAt, ease, rng, hash } from "./engine.js";
-import { loadLight, drawLight } from "./light.js";
+import { loadLight, keepLight, drawLight } from "./light.js";
 
 const OPS = { normal: "source-over", add: "lighter" };
 const pool = [];
@@ -34,7 +34,8 @@ function drawBlurred(ctx, src, r) {
 }
 const images = new Map();
 export function loadImages(doc) {
-  return Promise.all([...doc.layers.filter((l) => l.type === "light").map(loadLight), ...doc.layers.filter((l) => l.type === "image" && l.src && !images.has(l.src)).map((l) => {
+  const lights = doc.layers.filter((l) => l.type === "light"); keepLight(lights);
+  return Promise.all([...lights.map(loadLight), ...doc.layers.filter((l) => l.type === "image" && l.src && !images.has(l.src)).map((l) => {
     const im = new Image(); im.src = l.src;
     return im.decode().then(() => images.set(l.src, im), () => {});
   })]);
@@ -203,8 +204,8 @@ function drawContent(ctx, l, t) {
   if (l.type === "particles") return drawParticles(ctx, l, t);
   if (l.type === "image") { const im = images.get(l.src), w = get(l, "width", t), h = get(l, "height", t); if (im) ctx.drawImage(im, -w / 2, -h / 2, w, h); return; }
   if (l.type === "light") {
-    const w = get(l, "width", t), h = get(l, "height", t), k = Math.min(1, Math.hypot(ctx.getTransform().a, ctx.getTransform().b));
-    ctx.drawImage(drawLight(l, t - (l.in ?? 0), Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k)), { params: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => get(l, "p" + i, t)), bloom: get(l, "bloom", t), exposure: get(l, "exposure", t) }), -w / 2, -h / 2, w, h); return;
+    const w = get(l, "width", t), h = get(l, "height", t); // always drawn at full size, so the preview matches the export
+    ctx.drawImage(drawLight(l, t - (l.in ?? 0), Math.max(2, Math.round(w)), Math.max(2, Math.round(h)), { params: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => get(l, "p" + i, t)), bloom: get(l, "bloom", t), exposure: get(l, "exposure", t) }), -w / 2, -h / 2, w, h); return;
   }
   if (l.type === "null" || l.type === "camera") return;
   const { path, len, box } = shape(l, t);

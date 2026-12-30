@@ -13,3 +13,9 @@ test("a light layer needs passes, sane counts and embedded textures", () => {
   assert.match(paths({ passes: [{ code: "x", count: 9e9 }] }), /count/);
   assert.match(paths({ passes: [{ code: "x" }], textures: [{ src: "https://example.com/a.png" }] }), /textures/);
 });
+test("texture settings are checked, so a bad one cannot freeze the page", () => {
+  const tex = (x) => paths({ passes: [{ code: "x" }], textures: [x] });
+  for (const [x, at] of [[{ text: "a".repeat(61), field: true }, "text"], [{ text: "a", count: 2e7 }, "count"], [{ text: "a", leading: "x" }, "leading"], [{ data: ["a"] }, "data"], [{ data: Array(70000).fill(0) }, "data"], [{ text: "a", field: "yes" }, "field"]]) assert.match(tex(x), new RegExp(`textures\\[0\\]\\.${at}`));
+  assert.match(paths({ passes: [{ code: "x" }], width: 1e6 }), /width/);
+  assert.match(paths({ passes: Array(3).fill({ code: "x", count: 500000 }) }), /1000000/);
+});

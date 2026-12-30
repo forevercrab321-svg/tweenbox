@@ -141,7 +141,7 @@ const TYPES = {
   path: { ...PAINT, ...TRIM },
   particles: { fill: C("#ffffff"), rate: N(60, 0, 2000), life: N(2, 0.05, 30), speed: N(200), spread: N(360), direction: N(-90), gravity: N(0), particleSize: N(6, 0), areaWidth: N(0, 0), areaHeight: N(0, 0) },
   image: { width: N(400, 0), height: N(400, 0) },
-  light: { width: N(1920, 1), height: N(1080, 1), exposure: N(1, 0), bloom: N(100, 0), p1: N(0), p2: N(0), p3: N(0), p4: N(0), p5: N(0), p6: N(0), p7: N(0), p8: N(0) },
+  light: { width: N(1920, 1, 7680), height: N(1080, 1, 7680), exposure: N(1, 0), bloom: N(100, 0), p1: N(0), p2: N(0), p3: N(0), p4: N(0), p5: N(0), p6: N(0), p7: N(0), p8: N(0) },
   null: {},
   camera: {},
 };
@@ -179,7 +179,7 @@ function validate(doc) {
   range("width", 16, 7680); range("height", 16, 7680); range("fps", 1, 120); range("duration", 0.05, 600);
   if (doc.background !== undefined && !isColor(doc.background)) bad("background", 'Must be a hex color such as "#0b0b10".');
   for (const k of Object.keys(doc)) if (!["version", "name", "width", "height", "fps", "duration", "background", "layers", "audio"].includes(k)) bad(k, "Unknown field." + hint(k, ["version", "name", "width", "height", "fps", "duration", "background", "layers", "audio"]));
-  if (doc.audio !== undefined && !/^data:audio\/[\w.+-]+[;,]/.test(doc.audio?.src || "")) bad("audio.src", "Must be a sound data URL (data:audio/wav;base64,...). Remote links are not loaded.");
+  if (doc.audio !== undefined && !(typeof doc.audio?.src === "string" && /^data:audio\/[\w.+-]+[;,]/.test(doc.audio.src))) bad("audio.src", "Must be a sound data URL (data:audio/wav;base64,...). Remote links are not loaded.");
   if (doc.name !== undefined && typeof doc.name !== "string") bad("name", "Must be text.");
   if (!Array.isArray(doc.layers)) { bad("layers", "Must be a list of layers. The first one is drawn at the back."); return errs; }
   if (doc.layers.length > 1000) { bad("layers", "At most 1000 layers."); return errs; }
@@ -242,7 +242,14 @@ function validate(doc) {
     if (l.type === "light") {
       if (!Array.isArray(l.passes) || !l.passes.length || l.passes.length > 12) bad(at + ".passes", "Must be a list of 1 to 12 passes, each with GLSL code.");
       else l.passes.forEach((p, i) => { if (!p || typeof p.code !== "string") bad(`${at}.passes[${i}].code`, "Must be GLSL code."); if (p?.count !== undefined && !(Number.isInteger(p.count) && p.count >= 1 && p.count <= 500000)) bad(`${at}.passes[${i}].count`, "Must be a whole number from 1 to 500000."); });
-      (Array.isArray(l.textures) ? l.textures : []).forEach((x, i) => { if (i > 3) bad(at + ".textures", "At most 4 textures."); if (!x || !(typeof x.text === "string" || Array.isArray(x.data) || /^data:image\/(png|jpeg|webp)[;,]/.test(x.src || ""))) bad(`${at}.textures[${i}]`, "Must have text, data (numbers) or src (an image data URL)."); });
+      (Array.isArray(l.textures) ? l.textures : []).forEach((x, i) => { if (i > 3) bad(at + ".textures", "At most 4 textures."); const q = `${at}.textures[${i}]`;
+        if (!x || typeof x !== "object" || !(typeof x.text === "string" || Array.isArray(x.data) || (typeof x.src === "string" && /^data:image\/(png|jpeg|webp)[;,]/.test(x.src)))) return bad(q, "Must have text, data (numbers) or src (an image data URL).");
+        if (typeof x.text === "string" && (!x.text.trim() || x.text.length > 60)) bad(q + ".text", "Must be 1 to 60 letters.");
+        if (Array.isArray(x.data) && (!x.data.length || x.data.length > 65536 || !x.data.every(num))) bad(q + ".data", "Must be 1 to 65536 numbers.");
+        for (const [k, a, b] of [["count", 1, 1000000], ["weight", 1, 1000], ["edge", 0, 1], ["leading", 0.1, 5]]) if (x[k] !== undefined && (!num(x[k]) || x[k] < a || x[k] > b || (k === "count" && !Number.isInteger(x[k])))) bad(`${q}.${k}`, `Must be a ${k === "count" ? "whole " : ""}number from ${a} to ${b}.`);
+        if (x.font !== undefined && typeof x.font !== "string") bad(q + ".font", "Must be text."); if (x.field !== undefined && typeof x.field !== "boolean") bad(q + ".field", "Must be true or false."); });
+      if (Array.isArray(l.passes) && l.passes.reduce((s, p) => s + (num(p?.count) ? p.count : 0), 0) > 1000000) bad(at + ".passes", "At most 1000000 sparks in one layer.");
+      if (Array.isArray(l.passes)) l.passes.forEach((p, i) => { if (p?.trail !== undefined && !num(p.trail)) bad(`${at}.passes[${i}].trail`, "Must be a number of seconds."); });
     }
     if (l.type === "image" && !/^data:image\/(png|jpeg|webp|gif|svg\+xml)[;,]/.test(l.src || "")) bad(at + ".src", "Must be an image data URL (data:image/png;base64,...). Remote links are not loaded.");
     if (isAnimated(l.repeat)) for (const [k, v] of Object.entries(l.repeat)) {
@@ -449,21 +456,24 @@ void main(){ vec2 u = gl_FragCoord.xy / R; vec3 c = (texture(tex0, u).rgb + text
 let glx = null;
 const glProgs = new Map(), glTex = new Map();
 function lightGL() {
+  if (glx?.gl.isContextLost()) { glx = null; glProgs.clear(); glTex.clear(); const e = new Error("The graphics card was reset. Try again."); e.reload = true; throw e; }
   if (glx) return glx;
   const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2", { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) throw new Error("Light layers need WebGL 2 with float colour.");
   gl.getExtension("OES_texture_float_linear"); gl.getExtension("EXT_float_blend");
-  return (glx = { canvas, gl, W: 0, H: 0 });
+  return (glx = { canvas, gl, W: 0, H: 0, sizes: new Map() });
 }
 function glProgram(vert, frag) {
-  const key = vert + "\0" + frag; if (glProgs.has(key)) return glProgs.get(key);
-  const { gl } = lightGL(), p = gl.createProgram();
+  const key = vert + "\0" + frag; const known = glProgs.get(key); if (known instanceof Error) throw known; if (known) return known;
+  const { gl } = lightGL(), p = gl.createProgram(), made = [], fail = (log) => { for (const s of made) gl.deleteShader(s); gl.deleteProgram(p); lightGL(); const e = new Error("Light layer code: " + log); glProgs.set(key, e); throw e; };
+  if (glProgs.size > 200) { for (const x of glProgs.values()) if (x.p) gl.deleteProgram(x.p); glProgs.clear(); }
   for (const [kind, src] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
-    const s = gl.createShader(kind); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("Light layer code: " + gl.getShaderInfoLog(s));
+    const s = gl.createShader(kind); made.push(s); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) fail(gl.getShaderInfoLog(s));
     gl.attachShader(p, s);
   }
-  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("Light layer code: " + gl.getProgramInfoLog(p));
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) fail(gl.getProgramInfoLog(p));
+  for (const s of made) gl.deleteShader(s);
   const at = {}; for (const n of ["R", "T", "P", "trail", "tex0", "tex1", "tex2", "tex3", "prev"]) at[n] = gl.getUniformLocation(p, n);
   const out = { p, at }; glProgs.set(key, out); return out;
 }
@@ -502,25 +512,37 @@ function textPoints(spec) {
   for (let i = 0; i < W * H; i++) { const e = r() < (spec.edge ?? 0.35), from = e ? edge : on, q = from[Math.floor(r() * from.length)] || [w / 2, h / 2]; d.set([(q[0] + r() - 0.5 - c.width / 2) / S, (c.height / 2 - q[1] + r() - 0.5) / S, e ? 1 : 0, r()], i * 4); }
   return glTexture(W, H, d, true);
 }
+const texKeys = new WeakMap(); // projects are never changed in place, so a texture's key can be kept
+const texKey = (x) => { let k = texKeys.get(x); if (!k) texKeys.set(x, (k = JSON.stringify(x))); return k; };
+// Frees the textures that none of these layers use.
+function keepLight(layers) {
+  const used = new Set(layers.flatMap((l) => (l.textures || []).map(texKey)));
+  for (const [key, t] of glTex) if (!used.has(key)) { if (glx && !(t instanceof Error)) glx.gl.deleteTexture(t); glTex.delete(key); }
+}
+// Never rejects: a texture that cannot be made is remembered as its error, and drawing the layer reports it.
 function loadLight(layer) {
-  return Promise.all((layer.textures || []).map(async (x) => {
-    const key = JSON.stringify(x); if (glTex.has(key)) return;
-    if (x.text !== undefined) return void glTex.set(key, x.field ? textField(x) : textPoints(x));
-    if (x.data) { const n = Math.ceil(x.data.length / 4), d = new Float32Array(n * 4); d.set(x.data); return void glTex.set(key, glTexture(n, 1, d, true)); }
-    const im = new Image(); im.src = x.src; await im.decode(); const { gl } = lightGL(), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); glTex.set(key, t);
-  }));
+  return Promise.all((layer.textures || []).map((x) => makeTexture(x).catch((e) => { if (!e.reload) glTex.set(texKey(x), new Error("Light layer texture: " + (e.message || e))); })));
+}
+async function makeTexture(x) {
+  const key = texKey(x); if (glTex.has(key)) return;
+  if (x.text !== undefined) return void glTex.set(key, x.field ? textField(x) : textPoints(x));
+  if (x.data) { const n = Math.ceil(x.data.length / 4), d = new Float32Array(n * 4); d.set(x.data); return void glTex.set(key, glTexture(n, 1, d, true)); }
+  const im = new Image(); im.src = x.src; await im.decode(); const { gl } = lightGL(), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); glTex.set(key, t);
 }
 function drawLight(layer, time, W, H, { params, bloom, exposure }) {
   const X = lightGL(), { gl, canvas } = X;
-  if (X.W !== W || X.H !== H) {
-    for (const b of X.bufs || []) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.f); }
-    canvas.width = X.W = W; canvas.height = X.H = H;
+  if (X.W !== W || X.H !== H) { canvas.width = X.W = W; canvas.height = X.H = H; }
+  // Buffers for the last few sizes are kept, so layers of different sizes do not rebuild them on every frame.
+  const size = W + "x" + H; let bufs = X.sizes.get(size); X.sizes.delete(size);
+  if (!bufs) {
+    for (const [k, old] of X.sizes) if (X.sizes.size > 2) { for (const b of old) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.f); } X.sizes.delete(k); }
     const make = (w, h) => { const t = glTexture(w, h, null), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
-    X.bufs = [make(W, H), make(W, H)]; for (let i = 1; i <= 7; i++) X.bufs.push(make(Math.max(1, W >> i), Math.max(1, H >> i)));
+    bufs = [make(W, H), make(W, H)]; for (let i = 1; i <= 7; i++) bufs.push(make(Math.max(1, W >> i), Math.max(1, H >> i)));
   }
-  const [A, Z, ...mips] = X.bufs, tex = (layer.textures || []).map((x) => glTex.get(JSON.stringify(x)));
+  X.sizes.set(size, bufs);
+  const [A, Z, ...mips] = bufs, tex = (layer.textures || []).map((x) => { const t = glTex.get(texKey(x)); if (t instanceof Error) throw t; return t; });
   const run = (pr, to, { t = [], p = params, prev, add, count, trail = 0 }) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H); gl.useProgram(pr.p);
     gl.uniform2f(pr.at.R, to ? to.w : W, to ? to.h : H); gl.uniform1f(pr.at.T, time); gl.uniform1fv(pr.at.P, p); gl.uniform1f(pr.at.trail, trail);
@@ -541,6 +563,7 @@ function drawLight(layer, time, W, H, { params, bloom, exposure }) {
   mips.forEach((m, i) => run(glProgram(FULL_VERT, head + DOWN), m, { t: [i ? mips[i - 1].t : A.t], p: eight(1) }));
   for (let i = mips.length - 1; i > 0; i--) run(glProgram(FULL_VERT, head + UP), mips[i - 1], { t: [mips[i].t], p: eight(0.92), add: true });
   run(glProgram(FULL_VERT, head + FINISH), null, { t: [A.t, mips[0].t], p: eight(exposure, bloom / 700) });
+  lightGL(); // throws if the graphics card was reset while drawing
   return canvas;
 }
 
@@ -578,7 +601,8 @@ function drawBlurred(ctx, src, r) {
 }
 const images = new Map();
 function loadImages(doc) {
-  return Promise.all([...doc.layers.filter((l) => l.type === "light").map(loadLight), ...doc.layers.filter((l) => l.type === "image" && l.src && !images.has(l.src)).map((l) => {
+  const lights = doc.layers.filter((l) => l.type === "light"); keepLight(lights);
+  return Promise.all([...lights.map(loadLight), ...doc.layers.filter((l) => l.type === "image" && l.src && !images.has(l.src)).map((l) => {
     const im = new Image(); im.src = l.src;
     return im.decode().then(() => images.set(l.src, im), () => {});
   })]);
@@ -747,8 +771,8 @@ function drawContent(ctx, l, t) {
   if (l.type === "particles") return drawParticles(ctx, l, t);
   if (l.type === "image") { const im = images.get(l.src), w = get(l, "width", t), h = get(l, "height", t); if (im) ctx.drawImage(im, -w / 2, -h / 2, w, h); return; }
   if (l.type === "light") {
-    const w = get(l, "width", t), h = get(l, "height", t), k = Math.min(1, Math.hypot(ctx.getTransform().a, ctx.getTransform().b));
-    ctx.drawImage(drawLight(l, t - (l.in ?? 0), Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k)), { params: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => get(l, "p" + i, t)), bloom: get(l, "bloom", t), exposure: get(l, "exposure", t) }), -w / 2, -h / 2, w, h); return;
+    const w = get(l, "width", t), h = get(l, "height", t); // always drawn at full size, so the preview matches the export
+    ctx.drawImage(drawLight(l, t - (l.in ?? 0), Math.max(2, Math.round(w)), Math.max(2, Math.round(h)), { params: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => get(l, "p" + i, t)), bloom: get(l, "bloom", t), exposure: get(l, "exposure", t) }), -w / 2, -h / 2, w, h); return;
   }
   if (l.type === "null" || l.type === "camera") return;
   const { path, len, box } = shape(l, t);
@@ -900,7 +924,7 @@ function load(d, { keep = false, send = true } = {}) {
   loadImages(doc).then(() => (dirty = true)); fit(); refresh(); if (send) push();
   return true;
 }
-function undo(a, b) { if (!a.length) return; const now = doc; let d; do d = a.pop(); while (d && (validate(d).length || same(d, now))); if (!d) return refresh(); b.push(now); doc = d; group = null; keySel = null; if (!layer()) sel = null; t = Math.min(t, lastTime()); fit(); refresh(); push(); }
+function undo(a, b) { if (!a.length) return; const now = doc; let d; do d = a.pop(); while (d && (validate(d).length || same(d, now))); if (!d) return refresh(); b.push(now); doc = d; group = null; keySel = null; if (!layer()) sel = null; t = Math.min(t, lastTime()); loadImages(doc).then(() => (dirty = true)); fit(); refresh(); push(); }
 const lastTime = () => Math.max(0, doc.duration - 1 / doc.fps);
 const seek = (x) => { t = Math.min(lastTime(), Math.max(0, Math.round(x * doc.fps) / doc.fps)); if (playing) { from = t; started = performance.now(); } dirty = true; if (!playing) panel(); };
 function play(on) { playing = on; sndBlocked = false; from = t >= lastTime() - 1e-6 ? 0 : t; if (on) t = from; started = performance.now(); $("play").textContent = on ? "❚❚" : "▶"; dirty = true; if (!on) { t = Math.min(lastTime(), Math.round(t * doc.fps) / doc.fps); panel(); } }
@@ -1078,7 +1102,7 @@ function pickSound() { const i = el("input", { type: "file", accept: "audio/*", 
 // The sound follows the picture's clock while the film plays.
 const snd = new Audio(); let sndSrc = "", sndBlocked = false;
 function syncSound() {
-  const src = doc.audio?.src || ""; if (src !== sndSrc) { sndSrc = src; snd.pause(); if (src) snd.src = src; }
+  const src = doc.audio?.src || ""; if (src !== sndSrc) { sndSrc = src; sndBlocked = false; snd.pause(); if (src) snd.src = src; }
   if (!src || !playing || exporting || sndBlocked || t >= (snd.duration || Infinity)) { if (!snd.paused) snd.pause(); return; }
   if (snd.paused) { snd.currentTime = t; snd.play().catch((e) => { if (e.name !== "AbortError") sndBlocked = true; }); } else if (Math.abs(snd.currentTime - t) > 0.15) snd.currentTime = t;
 }
@@ -1127,6 +1151,8 @@ async function exportMp4() {
   $("dlgT").textContent = "Exporting MP4"; $("dlgM").textContent = ""; $("prog").value = 0; $("cancel").onclick = () => (stop = true); $("dlg").oncancel = (e) => { e.preventDefault(); stop = true; }; $("dlg").showModal();
   const E = new VideoEncoder({ output: (c, m) => { if (m?.decoderConfig?.description) { const d = m.decoderConfig.description; avcC = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0)); } const b = new Uint8Array(c.byteLength); c.copyTo(b); samples.push({ data: b, key: c.type === "key", ts: c.timestamp }); }, error: (e) => (fail = e) });
   try {
+    if (film.audio) { $("dlgM").textContent = "Reading the sound"; await breathe(); }
+    const audio = await encodeSound(film);
     E.configure({ ...cfg, codec }); await loadImages(film); await document.fonts?.ready;
     const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", { alpha: false });
     for (let i = 0; i < total && !stop && !fail; i++) {
@@ -1135,8 +1161,6 @@ async function exportMp4() {
       if (i % 5 === 0) { $("prog").value = i / total; $("dlgM").textContent = `Frame ${i + 1} of ${total}`; await breathe(); }
     }
     if (fail) throw fail; if (stop) return toast("Export cancelled");
-    $("dlgM").textContent = film.audio ? "Adding the sound" : "";
-    const audio = await encodeSound(film);
     await E.flush(); if (fail) throw fail;
     // Frame order must match time order, because the file stores no reordering table.
     if (samples.length !== total || !avcC) throw new Error(`The encoder returned ${samples.length} of ${total} frames.`);
@@ -1269,7 +1293,7 @@ Any number or color can be animated: {"keys":[{"t":0,"v":0,"ease":"out"},{"t":1,
 All layers: ${Object.keys(COMMON).join(", ")}. x and y are the layer centre in pixels, scale and opacity are 0-100, z above 0 is further away.
 ${Object.entries(TYPES).filter(([, v]) => Object.keys(v).length).map(([k, v]) => `${k}: ${Object.keys(v).join(", ")}`).join("\n")}
 text also has text, font, weight, align and animate: [{"by":"char|word|line","mode":"in|out","order":"forward|reverse|center|random","start":0,"duration":0.8,"stagger":0.05,"ease":"out","from":{"y":80,"opacity":0,"blur":10,"scale":50,"rotation":10}}].
-path has d (SVG path). image has src (data URL only). camera moves the view: x, y, z, rotation. light draws GLSL on the graphics card with bloom: width, height, exposure, bloom, p1 to p8 (animatable, read as P[0] to P[7]), code (shared functions), textures (up to 4: {"text":"2027","count":20000} for points on letters, {"text":"2027","field":true} for the distance to the edge of the letters, {"data":[numbers]}, or {"src":"data:image/png..."}, read as tex0 to tex3) and passes, drawn in order. A picture pass is {"code":"vec3 image(vec2 px){...}"} and can read what is below with prev; a sparks pass is {"code":"void spark(int id, float t, out vec2 pos, out float size, out vec3 color){...}","count":5000,"trail":0.05}. R is the size in pixels, T the time in seconds, y points up. repeat on any layer: {"count":12,"x":0,"y":0,"rotation":30,"scale":100,"opacity":-5,"delay":0.05}.
+path has d (SVG path). image has src (data URL only). camera moves the view: x, y, z, rotation. light draws GLSL on the graphics card with bloom: width, height, exposure, bloom, p1 to p8 (animatable, read as P[0] to P[7]), code (shared functions), textures (up to 4: {"text":"2027","count":20000} for points on letters, {"text":"2027","field":true} for the distance to the edge of the letters, {"data":[numbers]}, or {"src":"data:image/png..."}, all with y up, read as tex0 to tex3) and passes, drawn in order. A picture pass is {"code":"vec3 image(vec2 px){...}"} and can read what is below with prev; a sparks pass is {"code":"void spark(int id, float t, out vec2 pos, out float size, out vec3 color){...}","count":5000,"trail":0.05}. R is the size in pixels, T the time in seconds, y points up. repeat on any layer: {"count":12,"x":0,"y":0,"rotation":30,"scale":100,"opacity":-5,"delay":0.05}.
 Limits: 1000 layers, repeat count 1-500, font weight 1-1000, under 15000 live particles (rate x life x repeat count) and 20000 letters per layer, and a total that the check command enforces.
 Someone may be editing the same file. Read it again right before you write, and change only what you need.
 Good motion: overlap moves, use out for entrances and in for exits, stagger letters 0.02-0.07s, and give the eye one main thing at a time.`;
@@ -1304,7 +1328,7 @@ document.onkeydown = (e) => {
 function frame() {
   if (playing && !exporting) { t = from + (performance.now() - started) / 1000; if (t >= doc.duration) { t %= doc.duration; from = t; started = performance.now(); } dirty = true; }
   syncSound();
-  if (dirty && !exporting) { dirty = false; try { renderFrame(vctx, doc, t, { scale: view.width / doc.width, motionBlur: !playing }); drawOver(); drawLines(); } catch (e) { showError("This frame could not be drawn: " + e.message); } $("time").textContent = `${t.toFixed(2)}s / ${num(doc.duration)}s  f${Math.floor(t * doc.fps + 1e-6)}`; }
+  if (dirty && !exporting) { dirty = false; try { renderFrame(vctx, doc, t, { scale: view.width / doc.width, motionBlur: !playing }); drawOver(); drawLines(); if (errorKind === "draw") showError(""); } catch (e) { showError("This frame could not be drawn: " + e.message, "draw"); if (e.reload) loadImages(doc).then(() => (dirty = true)); } $("time").textContent = `${t.toFixed(2)}s / ${num(doc.duration)}s  f${Math.floor(t * doc.fps + 1e-6)}`; }
   requestAnimationFrame(frame);
 }
 new ResizeObserver(fit).observe($("stage")); new ResizeObserver(fit).observe($("tl"));

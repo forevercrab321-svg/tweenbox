@@ -30,21 +30,24 @@ void main(){ vec2 u = gl_FragCoord.xy / R; vec3 c = (texture(tex0, u).rgb + text
 let glx = null;
 const glProgs = new Map(), glTex = new Map();
 function lightGL() {
+  if (glx?.gl.isContextLost()) { glx = null; glProgs.clear(); glTex.clear(); const e = new Error("The graphics card was reset. Try again."); e.reload = true; throw e; }
   if (glx) return glx;
   const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2", { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) throw new Error("Light layers need WebGL 2 with float colour.");
   gl.getExtension("OES_texture_float_linear"); gl.getExtension("EXT_float_blend");
-  return (glx = { canvas, gl, W: 0, H: 0 });
+  return (glx = { canvas, gl, W: 0, H: 0, sizes: new Map() });
 }
 function glProgram(vert, frag) {
-  const key = vert + "\0" + frag; if (glProgs.has(key)) return glProgs.get(key);
-  const { gl } = lightGL(), p = gl.createProgram();
+  const key = vert + "\0" + frag; const known = glProgs.get(key); if (known instanceof Error) throw known; if (known) return known;
+  const { gl } = lightGL(), p = gl.createProgram(), made = [], fail = (log) => { for (const s of made) gl.deleteShader(s); gl.deleteProgram(p); lightGL(); const e = new Error("Light layer code: " + log); glProgs.set(key, e); throw e; };
+  if (glProgs.size > 200) { for (const x of glProgs.values()) if (x.p) gl.deleteProgram(x.p); glProgs.clear(); }
   for (const [kind, src] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
-    const s = gl.createShader(kind); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("Light layer code: " + gl.getShaderInfoLog(s));
+    const s = gl.createShader(kind); made.push(s); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) fail(gl.getShaderInfoLog(s));
     gl.attachShader(p, s);
   }
-  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("Light layer code: " + gl.getProgramInfoLog(p));
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) fail(gl.getProgramInfoLog(p));
+  for (const s of made) gl.deleteShader(s);
   const at = {}; for (const n of ["R", "T", "P", "trail", "tex0", "tex1", "tex2", "tex3", "prev"]) at[n] = gl.getUniformLocation(p, n);
   const out = { p, at }; glProgs.set(key, out); return out;
 }
@@ -83,25 +86,37 @@ function textPoints(spec) {
   for (let i = 0; i < W * H; i++) { const e = r() < (spec.edge ?? 0.35), from = e ? edge : on, q = from[Math.floor(r() * from.length)] || [w / 2, h / 2]; d.set([(q[0] + r() - 0.5 - c.width / 2) / S, (c.height / 2 - q[1] + r() - 0.5) / S, e ? 1 : 0, r()], i * 4); }
   return glTexture(W, H, d, true);
 }
+const texKeys = new WeakMap(); // projects are never changed in place, so a texture's key can be kept
+const texKey = (x) => { let k = texKeys.get(x); if (!k) texKeys.set(x, (k = JSON.stringify(x))); return k; };
+// Frees the textures that none of these layers use.
+export function keepLight(layers) {
+  const used = new Set(layers.flatMap((l) => (l.textures || []).map(texKey)));
+  for (const [key, t] of glTex) if (!used.has(key)) { if (glx && !(t instanceof Error)) glx.gl.deleteTexture(t); glTex.delete(key); }
+}
+// Never rejects: a texture that cannot be made is remembered as its error, and drawing the layer reports it.
 export function loadLight(layer) {
-  return Promise.all((layer.textures || []).map(async (x) => {
-    const key = JSON.stringify(x); if (glTex.has(key)) return;
-    if (x.text !== undefined) return void glTex.set(key, x.field ? textField(x) : textPoints(x));
-    if (x.data) { const n = Math.ceil(x.data.length / 4), d = new Float32Array(n * 4); d.set(x.data); return void glTex.set(key, glTexture(n, 1, d, true)); }
-    const im = new Image(); im.src = x.src; await im.decode(); const { gl } = lightGL(), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); glTex.set(key, t);
-  }));
+  return Promise.all((layer.textures || []).map((x) => makeTexture(x).catch((e) => { if (!e.reload) glTex.set(texKey(x), new Error("Light layer texture: " + (e.message || e))); })));
+}
+async function makeTexture(x) {
+  const key = texKey(x); if (glTex.has(key)) return;
+  if (x.text !== undefined) return void glTex.set(key, x.field ? textField(x) : textPoints(x));
+  if (x.data) { const n = Math.ceil(x.data.length / 4), d = new Float32Array(n * 4); d.set(x.data); return void glTex.set(key, glTexture(n, 1, d, true)); }
+  const im = new Image(); im.src = x.src; await im.decode(); const { gl } = lightGL(), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); glTex.set(key, t);
 }
 export function drawLight(layer, time, W, H, { params, bloom, exposure }) {
   const X = lightGL(), { gl, canvas } = X;
-  if (X.W !== W || X.H !== H) {
-    for (const b of X.bufs || []) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.f); }
-    canvas.width = X.W = W; canvas.height = X.H = H;
+  if (X.W !== W || X.H !== H) { canvas.width = X.W = W; canvas.height = X.H = H; }
+  // Buffers for the last few sizes are kept, so layers of different sizes do not rebuild them on every frame.
+  const size = W + "x" + H; let bufs = X.sizes.get(size); X.sizes.delete(size);
+  if (!bufs) {
+    for (const [k, old] of X.sizes) if (X.sizes.size > 2) { for (const b of old) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.f); } X.sizes.delete(k); }
     const make = (w, h) => { const t = glTexture(w, h, null), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
-    X.bufs = [make(W, H), make(W, H)]; for (let i = 1; i <= 7; i++) X.bufs.push(make(Math.max(1, W >> i), Math.max(1, H >> i)));
+    bufs = [make(W, H), make(W, H)]; for (let i = 1; i <= 7; i++) bufs.push(make(Math.max(1, W >> i), Math.max(1, H >> i)));
   }
-  const [A, Z, ...mips] = X.bufs, tex = (layer.textures || []).map((x) => glTex.get(JSON.stringify(x)));
+  X.sizes.set(size, bufs);
+  const [A, Z, ...mips] = bufs, tex = (layer.textures || []).map((x) => { const t = glTex.get(texKey(x)); if (t instanceof Error) throw t; return t; });
   const run = (pr, to, { t = [], p = params, prev, add, count, trail = 0 }) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H); gl.useProgram(pr.p);
     gl.uniform2f(pr.at.R, to ? to.w : W, to ? to.h : H); gl.uniform1f(pr.at.T, time); gl.uniform1fv(pr.at.P, p); gl.uniform1f(pr.at.trail, trail);
@@ -122,5 +137,6 @@ export function drawLight(layer, time, W, H, { params, bloom, exposure }) {
   mips.forEach((m, i) => run(glProgram(FULL_VERT, head + DOWN), m, { t: [i ? mips[i - 1].t : A.t], p: eight(1) }));
   for (let i = mips.length - 1; i > 0; i--) run(glProgram(FULL_VERT, head + UP), mips[i - 1], { t: [mips[i].t], p: eight(0.92), add: true });
   run(glProgram(FULL_VERT, head + FINISH), null, { t: [A.t, mips[0].t], p: eight(exposure, bloom / 700) });
+  lightGL(); // throws if the graphics card was reset while drawing
   return canvas;
 }
