@@ -1,0 +1,14 @@
+# double wooden door, metres, front faces -y, opening 1.24 wide and 2.05 high
+def bar(x,y,z,w=0.004) = box(x,y,z) | bevel(sharp,w,segs=2)
+postl = bar(0.15,0.17,2.20,0.008) | move(-0.72,0,1.10)
+postr = bar(0.15,0.17,2.20,0.008) | move(0.72,0,1.10)
+lintel = bar(1.86,0.20,0.19,0.010) | move(0,0,2.20)
+sill = bar(1.36,0.13,0.17,0.012) | move(0,-0.01,0.085)
+stonel = bar(0.24,0.36,0.17,0.014) | move(-0.74,-0.10,0.085)
+stoner = bar(0.24,0.36,0.17,0.014) | move(0.74,-0.10,0.085)
+_gap = [0.002,-0.001,0.003,0.0]
+leafl = union([bar(0.148,0.036,1.90,0.004) | move(0.078+i*0.153,_gap[i],0.95) for i in range(4)])
+leafr = union([bar(0.148,0.036,1.88+0.01*(i%2),0.004) | move(-0.078-i*0.153,_gap[3-i],0.95) for i in range(4)])
+bl = union([bar(0.60,0.024,0.075,0.004) | move(0.31,0.028,z) for z in [0.30,1.55]])
+br = union([bar(0.60,0.024,0.075,0.004) | move(-0.31,0.028,z) for z in [0.30,1.55]])
+studs = union([sphere(0.013,segs=12) | scale(1,0.6,1) | move(s*(0.078+i*0.153),-0.02,z) for s in [-1] for i in range(4) for z in [0.30,1.55]])
