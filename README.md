@@ -4,7 +4,7 @@
 
 ![Three films made in Tweenbox](docs/hero.gif)
 
-Download [`tweenbox.html`](tweenbox.html) and open it. There is nothing to install, no account and no server, and the page makes no network requests. The whole editor is under 100 KB.
+**[Try it in your browser](https://forevercrab321-svg.github.io/tweenbox/tweenbox.html)**, or **[download tweenbox.html](https://github.com/forevercrab321-svg/tweenbox/releases/latest/download/tweenbox.html)** and open it. There is nothing to install and no account. Once it is open, the page makes no requests to other sites. The whole editor is under 100 KB.
 
 [中文说明](README.zh-CN.md)
 

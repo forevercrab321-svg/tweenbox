@@ -4,7 +4,7 @@
 
 ![用 Tweenbox 做的三支短片](docs/hero.gif)
 
-下载 [`tweenbox.html`](tweenbox.html)，双击打开就能用。不用安装，不用注册，没有服务器，页面也不发任何网络请求。整个编辑器不到 100 KB。
+**[在线试用](https://forevercrab321-svg.github.io/tweenbox/tweenbox.html)**，或者**[下载 tweenbox.html](https://github.com/forevercrab321-svg/tweenbox/releases/latest/download/tweenbox.html)**，双击打开就能用。不用安装，不用注册。打开之后，页面不会向其他网站发请求。整个编辑器不到 100 KB。
 
 [English](README.md)
 
